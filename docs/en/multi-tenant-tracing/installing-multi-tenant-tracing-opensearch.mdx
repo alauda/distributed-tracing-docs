@@ -899,31 +899,12 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
             check_interval: 1s
             limit_percentage: 80
             spike_limit_percentage: 20
-          resource/strip: # [!code callout]
-            attributes:
-              - action: delete
-                key: k8s.namespace.name
-              - action: delete
-                key: k8s.pod.name
-              - action: delete
-                key: k8s.pod.uid
-              - action: delete
-                key: k8s.pod.ip
-              - action: delete
-                key: k8s.deployment.name
-              - action: delete
-                key: k8s.statefulset.name
-              - action: delete
-                key: k8s.daemonset.name
-              - action: delete
-                key: k8s.job.name
-              - action: delete
-                key: k8s.cronjob.name
           k8s_attributes: # [!code callout]
             extract:
               metadata:
                 - k8s.namespace.name
                 - k8s.pod.name
+                - k8s.pod.uid
                 - k8s.deployment.name
                 - k8s.statefulset.name
                 - k8s.daemonset.name
@@ -931,6 +912,17 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
                 - k8s.cronjob.name
             passthrough: false
             pod_association:
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.ip
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.uid
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.name
+                  - from: resource_attribute
+                    name: k8s.namespace.name
               - sources:
                   - from: connection
           transform/service-ns: # [!code callout]
@@ -940,7 +932,7 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
                 conditions:
                   - attributes["k8s.namespace.name"] != nil
                 statements:
-                  - set(attributes["service.name"], Concat([attributes["service.name"], attributes["k8s.namespace.name"]], ".")) where not HasSuffix(attributes["service.name"], Concat([".", attributes["k8s.namespace.name"]], ""))
+                  - set(attributes["service.name"], Concat([attributes["service.name"], attributes["k8s.namespace.name"]], ".")) where not HasSuffix(attributes["service.name"], Concat([".", attributes["k8s.namespace.name"]], "")) and not IsMatch(attributes["service.name"], "^[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.svc\\.cluster\\.local$")
         exporters:
           debug: {}
           load_balancing: # [!code callout]
@@ -962,7 +954,7 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
           pipelines:
             traces:
               receivers: [otlp, zipkin]
-              processors: [memory_limiter, resource/strip, k8s_attributes, transform/service-ns, batch] # [!code callout]
+              processors: [memory_limiter, k8s_attributes, transform/service-ns, batch] # [!code callout]
               exporters: [debug, load_balancing]
             metrics:
               receivers: [otlp]
@@ -983,11 +975,10 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
       2. Resource requests and limits for the Collector container. Adjust based on your expected trace throughput.
       3. Enables the Operator to automatically create `ServiceMonitor` resources for the Collector's metrics endpoint.
       4. The OTLP receiver accepts trace data over gRPC (port `4317`) and HTTP (port `4318`), and the Zipkin receiver over port `9411`.
-      5. The `resource/strip` processor deletes the namespace, Pod, and workload attributes reported by the sender, so that a sender cannot claim another namespace or workload. Keep this list consistent with the attributes that the `k8s_attributes` processor records, because that processor does not overwrite an attribute that the sender already set.
-      6. The `k8s_attributes` processor identifies the sending Pod by the source IP address of the connection and records its namespace, Pod name, and the name of the Deployment, StatefulSet, DaemonSet, Job, or CronJob that owns it. The Operator creates the ClusterRole and ClusterRoleBinding that this processor requires.
-      7. The `transform/service-ns` processor renames each service to `<service>.<namespace>`. Service names that already end with `.<namespace>`, such as those of service mesh proxies, stay unchanged. The gateway uses this suffix to find the namespace of a service in results that contain only service names.
-      8. The `load_balancing` exporter forwards spans to the Jaeger Pods through the headless Service that the Operator creates for Jaeger. With `routing_key: service`, all spans of a service go to the same Jaeger Pod, which keeps the metrics of [Service Performance Monitoring](#optional-enabling-service-performance-monitoring-spm) correct when Jaeger runs with more than one replica.
-      9. Keep this processor order: `resource/strip` must run before `k8s_attributes`, and `transform/service-ns` must run after it.
+      5. The `k8s_attributes` processor identifies the sending Pod and records its namespace, Pod name, Pod UID, and the name of the Deployment, StatefulSet, DaemonSet, Job, or CronJob that owns it. It looks up the Pod by the first of these that the sender reports as resource attributes: `k8s.pod.ip`, `k8s.pod.uid`, or both `k8s.pod.name` and `k8s.namespace.name`. Otherwise, it uses the source IP address of the connection. Attributes that the sender already set are not overwritten. The Operator creates the ClusterRole and ClusterRoleBinding that this processor requires.
+      6. The `transform/service-ns` processor renames each service to `<service>.<namespace>`. The gateway uses the namespace in the service name in results that contain only service names. Only spans that have a namespace are renamed. Two kinds of service names stay unchanged: names that already end with `.<namespace>`, such as those that service mesh sidecars report, and Kubernetes Service host names in the form `<service>.<namespace>.svc.cluster.local`, such as those that service mesh waypoint proxies report. If your cluster uses a cluster domain other than `cluster.local`, replace it in the expression.
+      7. The `load_balancing` exporter forwards spans to the Jaeger Pods through the headless Service that the Operator creates for Jaeger. With `routing_key: service`, all spans of a service go to the same Jaeger Pod, which keeps the metrics of [Service Performance Monitoring](#optional-enabling-service-performance-monitoring-spm) correct when Jaeger runs with more than one replica.
+      8. Keep this processor order: `transform/service-ns` must run after `k8s_attributes`.
     </Callouts>
 
 2. Render the manifest with `envsubst` and apply the configuration:
@@ -1014,9 +1005,14 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
 
 ### Sending trace data to the platform Collector \{#sending-trace-data-to-the-platform-collector}
 
-The platform Collector receives trace data at `otel-collector.${JAEGER_NS}.svc.cluster.local` on ports `4317` (OTLP gRPC), `4318` (OTLP HTTP), and `9411` (Zipkin). The namespace of a span is correct only if the Collector sees the IP address of the sending Pod:
+The platform Collector receives trace data at `otel-collector.${JAEGER_NS}.svc.cluster.local` on ports `4317` (OTLP gRPC), `4318` (OTLP HTTP), and `9411` (Zipkin), and records the namespace of the Pod that sent each span:
 
-- Applications and service mesh proxies must send trace data directly to the platform Collector. If trace data passes through another Collector or agent first, the spans are recorded in the namespace of that forwarder.
+- If the sender reports the `k8s.pod.ip`, `k8s.pod.uid`, or both `k8s.pod.name` and `k8s.namespace.name` resource attributes, the Collector finds the Pod by these attributes. A `k8s.namespace.name` attribute that the sender reports is kept as it is.
+- Otherwise, the Collector finds the Pod by the source IP address of the connection.
+
+When the Collector relies on the source IP address, the namespace of a span is correct only if the Collector sees the IP address of the sending Pod:
+
+- Applications and service mesh proxies must send trace data directly to the platform Collector. If trace data passes through another Collector or agent first, the spans are recorded in the namespace of that forwarder, unless the forwarder adds the Pod attributes of the sender, for example with its own `k8s_attributes` processor.
 - Do not inject a service mesh sidecar into the platform Collector Pod. A sidecar replaces the source IP address of incoming connections.
 - The path from the sender to the Collector must not apply source NAT, as a `NodePort` or `LoadBalancer` Service with `externalTrafficPolicy: Cluster` does.
 - Pods that use the host network send trace data from the IP address of the node, which the Collector cannot associate with a Pod.
@@ -1024,7 +1020,7 @@ The platform Collector receives trace data at `otel-collector.${JAEGER_NS}.svc.c
 Spans that cannot be associated with a Pod have no namespace, and only platform administrators can view them in full.
 
 :::note
-The service names in Jaeger, in the metrics generated from spans, and in alerts or dashboards based on them change to `<service>.<namespace>`. For example, the `checkout` service in the `shop` namespace appears as `checkout.shop`.
+The service names in Jaeger, in the metrics generated from spans, and in alerts or dashboards based on them change to `<service>.<namespace>`. For example, the `checkout` service in the `shop` namespace appears as `checkout.shop`. Service mesh waypoint proxies report the host name of the destination Kubernetes Service, such as `productpage.bookinfo.svc.cluster.local`, which stays unchanged.
 :::
 
 ## Verifying Tenant Isolation \{#verifying-tenant-isolation}

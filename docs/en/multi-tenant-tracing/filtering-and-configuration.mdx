@@ -18,7 +18,7 @@ The gateway returns the responses of Jaeger to platform administrators unchanged
 
 - A span belongs to the namespace in the `k8s.namespace.name` resource attribute, which the platform OpenTelemetry Collector records. The gateway reads it from the process tags in the responses of the `/api/traces` endpoints, and from the resource attributes in the responses of the `/api/v3/traces` endpoints.
 - Spans without this attribute are treated as belonging to a namespace the user cannot access.
-- Results that contain only service names, such as operation lists, trace summaries, and SPM metrics, use the namespace suffix of the service name, as in `checkout.shop`. A suffix that is not the name of an existing namespace is treated as a namespace the user cannot access.
+- Results that contain only service names, such as operation lists, trace summaries, and SPM metrics, use the namespace in the service name: the namespace in a Kubernetes Service host name, as in `productpage.bookinfo.svc.cluster.local`, or otherwise the suffix after the last `.`, as in `checkout.shop`. A namespace that does not exist is treated as a namespace the user cannot access.
 
 ### Policies
 
@@ -78,6 +78,7 @@ The `backends` list contains one entry for the Jaeger instance:
 | `permission.group`, `permission.resource`, `permission.verb` | `tracing.alauda.io`, `traces`, `get` | Permission checked for each namespace. |
 | `filter.attribute` | `k8s.namespace.name` | Resource attribute that holds the namespace of a span. |
 | `filter.otherNamespaceSpans` | `mask` | [Filtering policy](#filtering-policies): `mask`, `drop`, or `keep`. |
+| `serviceNamespace.clusterDomain` | `cluster.local` | Cluster domain in Kubernetes Service host names, which the gateway uses to find the namespace in service names such as `productpage.bookinfo.svc.cluster.local`. |
 | `login.enabled` | `false` | Enables the built-in login for browsers. |
 | `login.clientID` | `alauda-auth` | OIDC client ID of the platform. |
 | `login.clientSecretFile` | Empty | File with the OIDC client secret of the platform. |
@@ -93,3 +94,4 @@ The `backends` list contains one entry for the Jaeger instance:
 - Changes to role bindings and user groups take effect within about one minute with the default cache settings. A user group change becomes effective only after the platform reports the new groups.
 - Spans that the platform Collector cannot associate with a Pod have no namespace, and only platform administrators can view them in full. See [Sending trace data to the platform Collector](./installing-multi-tenant-tracing-opensearch.mdx#sending-trace-data-to-the-platform-collector).
 - Service names change to `<service>.<namespace>`. Alerts, dashboards, and SPM queries based on service names must use the new names.
+- The platform Collector does not verify the namespace and Pod attributes that senders report. A sender can assign its spans to another namespace by reporting that namespace.
