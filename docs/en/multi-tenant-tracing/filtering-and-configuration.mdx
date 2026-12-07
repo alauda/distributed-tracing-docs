@@ -94,4 +94,3 @@ The `backends` list contains one entry for the Jaeger instance:
 - Changes to role bindings and user groups take effect within about one minute with the default cache settings. A user group change becomes effective only after the platform reports the new groups.
 - Spans that the platform Collector cannot associate with a Pod have no namespace, and only platform administrators can view them in full. See [Sending trace data to the platform Collector](./installing-multi-tenant-tracing-opensearch.mdx#sending-trace-data-to-the-platform-collector).
 - Service names change to `<service>.<namespace>`. Alerts, dashboards, and SPM queries based on service names must use the new names.
-- The platform Collector does not verify the namespace and Pod attributes that senders report. A sender can assign its spans to another namespace by reporting that namespace.
