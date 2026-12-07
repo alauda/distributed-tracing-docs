@@ -393,6 +393,8 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
             - --code-challenge-method=S256
             - --insecure-oidc-allow-unverified-email=true
             - --cookie-secure=false
+            - --cookie-name=_oauth2_proxy_jaeger_${CLUSTER_NAME}
+            - --cookie-path=${JAEGER_BASEPATH}
             - --skip-provider-button=true
             - --ssl-insecure-skip-verify=true
             - --skip-jwt-bearer-tokens=true
