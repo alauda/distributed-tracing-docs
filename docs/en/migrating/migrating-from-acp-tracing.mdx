@@ -321,7 +321,7 @@ Keep the legacy Jaeger running for **at least 7 days** after the cutover, matchi
 - The new Jaeger accumulates traces produced after the cutover. Validate dashboards, alerts, and Kiali integrations against the new Jaeger UI and the v2 Java agent metric names.
 - Communicate the split clearly: tell users that the new Jaeger UI shows traces from the cutover onwards, and that older traces remain in the legacy Jaeger UI.
 
-If pre-cutover traces have no business value, you can shorten or skip the observation period and proceed directly to [Cleanup](#cleanup); the trade-off is that any traces older than the cutover are no longer reachable as soon as the legacy stack is removed.
+If you do not need the pre-cutover traces, you can shorten or skip the observation period and proceed directly to [Cleanup](#cleanup); the trade-off is that any traces older than the cutover are no longer reachable as soon as the legacy stack is removed.
 
 :::warning
 Once the legacy `Jaeger` instance is deleted in [Uninstall the legacy Jaeger instance](#uninstall-the-legacy-jaeger-instance), pre-cutover traces are no longer recoverable. Confirm that nobody still relies on them before proceeding.
