@@ -96,6 +96,13 @@ test_upgrading_distributed_tracing_elasticsearch() {
         return 1
     fi
 
+    # 步骤 0.1: TRACING_ES_SOURCE=self 时，确保 v2.0 部署所用的自建 ES 仍在运行
+    #   （与 Case 2/4 同一套，幂等；run-tracing-all.sh 结束时统一删除）。
+    #   ES 端点仍按文档从运行中的 Jaeger 反查（步骤 1），这里不覆盖。
+    if [ "${TRACING_ES_SOURCE:-acp}" = "self" ]; then
+        tracing_ensure_self_elasticsearch || return 1
+    fi
+
     # 步骤 1: 设置升级环境变量（ES 端点与索引前缀从运行中的实例反查）
     log_info "步骤 1: 设置升级环境变量"
     _upgrade_set_vars "$RUNME_PREFIX" ES_ENDPOINT JAEGER_ES_INDEX_PREFIX || return 1

@@ -5,9 +5,10 @@
 #           「Granting the ... Operator Permission to Create RBAC Resources」
 #           「Deploying Jaeger」「Deploying the OpenTelemetry
 #           Collector」「Verification」「(Optional) SPM」章节。
-# 前置步骤: TRACING_INSTALL_ES=true 且 PKG_LOG_CENTER_URL 非空时，步骤 0 自动安装
-#           ACP 日志存储 Elasticsearch（logcenter 集群插件）到 TRACING_ACP_ES_CLUSTER
-#           指定集群（已安装则跳过），见 docs-runme-tests/projects/tracing/elasticsearch.sh。
+# 前置步骤: 步骤 0 按 TRACING_ES_SOURCE 准备 Elasticsearch：acp（默认，ACP logcenter；
+#           TRACING_INSTALL_ES=true 且 PKG_LOG_CENTER_URL 非空时自动安装到 TRACING_ACP_ES_CLUSTER
+#           指定集群）、self（当前集群自建单节点 ES）、manual（手动配置），见
+#           docs-runme-tests/projects/tracing/elasticsearch.sh 与 elasticsearch-self.sh。
 # 多集群:   ./run.sh --project tracing --file installing-distributed-tracing-elasticsearch
 #           --cluster <name> 可指定安装目标集群（多集群网格的每个集群都要装一套调用链）；
 #           配合 TRACING_JAEGER_ES_INDEX_PREFIX 让各集群共用一套调用链索引（步骤 5.1）。
@@ -185,35 +186,22 @@ test_installing_distributed_tracing_elasticsearch() {
     log_info "开始 Alauda Container Platform Distributed Tracing 安装测试"
     log_info "=========================================="
 
-    # 步骤 0: 加载并校验 Elasticsearch 配置。
-    #   TRACING_INSTALL_ES=true 且 PKG_LOG_CENTER_URL 非空时，先自动安装 ACP 日志存储
-    #   Elasticsearch（logcenter 集群插件，Single Node 模式）到 TRACING_ACP_ES_CLUSTER
-    #   指定集群——对应集群已安装过则跳过，随后仍走下方 ACP 配置注入（安装逻辑见
-    #   projects/tracing/elasticsearch.sh）。
-    #   ACP ES 配置加载已从 project_prepare 下沉到此处，确保 _tracing_load_acp_es_config
-    #   只在 Elasticsearch 场景执行。TRACING_ACP_ES_CLUSTER（默认 global）非空时从 ACP
-    #   log-center 自动注入 TRACING_ES_*；置空则使用手动 TRACING_ES_ENDPOINT/USER/PASS。
-    _tracing_set_default_acp_es_cluster
-    if tracing_es_auto_install_enabled; then
-        tracing_ensure_acp_elasticsearch || return 1
-    elif [ "${TRACING_INSTALL_ES:-false}" = "true" ]; then
-        log_warn "TRACING_INSTALL_ES=true 但未设置 PKG_LOG_CENTER_URL，跳过自动安装，沿用既有 Elasticsearch 配置逻辑"
-    fi
-    if [ -n "${TRACING_ACP_ES_CLUSTER:-}" ]; then
-        _tracing_load_acp_es_config || return 1
-    fi
-    if [ -z "${TRACING_ES_ENDPOINT:-}" ] || [ -z "${TRACING_ES_USER:-}" ] || [ -z "${TRACING_ES_PASS:-}" ]; then
-        if [ -n "${TRACING_ACP_ES_CLUSTER:-}" ]; then
-            log_error "TRACING_ACP_ES_CLUSTER=${TRACING_ACP_ES_CLUSTER}，但未能注入 TRACING_ES_ENDPOINT / TRACING_ES_USER / TRACING_ES_PASS"
-            return 1
-        fi
-        skip_test_env "TRACING_ACP_ES_CLUSTER 为空且未设置 TRACING_ES_ENDPOINT / TRACING_ES_USER / TRACING_ES_PASS，跳过分布式调用链安装测试"
+    # 步骤 0: 准备 Elasticsearch 并导出 TRACING_ES_ENDPOINT / USER / PASS。
+    #   来源由 TRACING_ES_SOURCE 选择（逻辑见 docs-runme-tests 的 projects/tracing/elasticsearch.sh
+    #   中 tracing_prepare_es_backend）：
+    #   - acp（默认）：TRACING_ACP_ES_CLUSTER（默认 global）非空时从 ACP log-center 注入；
+    #     TRACING_INSTALL_ES=true 且 PKG_LOG_CENTER_URL 非空时先自动安装 logcenter 集群插件；
+    #     TRACING_ACP_ES_CLUSTER 置空则使用手动 TRACING_ES_ENDPOINT/USER/PASS；
+    #   - self：在当前集群自建单节点 ES（Case 2/4/6 共用，run-tracing-all.sh 结束时删除）；
+    #   - manual：只用手动 TRACING_ES_ENDPOINT/USER/PASS。
+    #   配置缺失时返回 2 且已记 SKIPPED，这里正常返回不判红。
+    local es_rc=0
+    tracing_prepare_es_backend || es_rc=$?
+    if [ "$es_rc" = "2" ]; then
         return 0
     fi
-    if [ -n "${TRACING_ACP_ES_CLUSTER:-}" ]; then
-        log_info "使用 ACP ES 配置: cluster=${TRACING_ACP_ES_CLUSTER} endpoint=${TRACING_ES_ENDPOINT}"
-    else
-        log_info "使用手动 Elasticsearch 配置: endpoint=${TRACING_ES_ENDPOINT}"
+    if [ "$es_rc" != "0" ]; then
+        return 1
     fi
 
     # 步骤 1: 安装 Alauda Container Platform Distributed Tracing 集群插件（文档「Installing the Alauda Build
