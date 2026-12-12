@@ -1,6 +1,6 @@
 - name: acp
   base: /container_platform
-  version: "4.4"
+  version: "4.5"
 - name: servicemesh
   base: /servicemesh
   version: "2.2"
