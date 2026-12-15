@@ -383,6 +383,10 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
       image: "${JAEGER_IMAGE}" # [!code callout]
       mode: deployment
       replicas: 1
+      lifecycle:
+        preStop:
+          sleep:
+            seconds: 10 # keep receiving spans until senders stop routing to this Pod during a rolling update
 
       resources: # [!code callout]
         requests:
