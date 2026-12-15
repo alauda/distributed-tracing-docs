@@ -950,8 +950,8 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
           prometheus:
             translation_strategy: UnderscoreEscapingWithoutSuffixes
             endpoint: 0.0.0.0:8889
-            resource_to_telemetry_conversion:
-              enabled: true
+            resource_constant_labels:
+              included: ["*"]
         service:
           pipelines:
             traces:
