@@ -699,6 +699,7 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
             httpGet:
               path: /readyz
               port: 8081
+            initialDelaySeconds: 2
             periodSeconds: 10
           livenessProbe:
             httpGet:
@@ -749,7 +750,7 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
       15. The `jaeger_query` extension serves the Jaeger Query API and the Jaeger UI. The gateway forwards authorized requests to it.
       16. The `additionalContainers` section defines the observability gateway sidecar, which authenticates and authorizes every request to the Jaeger UI and the Jaeger Query API.
       17. `GOMEMLIMIT` is set to about 80% of the memory limit of the container, so that the gateway reclaims memory before it reaches the limit while it processes large responses. Adjust it together with the memory limit.
-      18. The readiness of the gateway depends only on its configuration and namespace cache, not on Jaeger or the platform, so a failure of the gateway does not remove the Pod from the Service that receives trace data.
+      18. The readiness of the gateway depends only on its configuration and namespace cache, not on Jaeger or the platform, so a failure of the gateway does not remove the Pod from the Service that receives trace data. `initialDelaySeconds` gives the gateway time to open its operations port, so that the first probe does not fail with `connection refused`.
       19. Resource requests and limits for the gateway. The gateway processes the query results of users who are not platform administrators; increase the CPU limit if many users query traces at the same time.
     </Callouts>
 
