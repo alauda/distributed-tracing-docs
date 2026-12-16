@@ -1111,16 +1111,23 @@ List the services. The output contains `telemetrygen.<namespace A>` and `telemet
 
 ```bash {name=install-mt-tracing-opensearch:verify-services}
 curl -k -sS -H "Authorization: Bearer ${TOKEN}" \
-  "${PLATFORM_URL}${JAEGER_BASEPATH}/api/services" | jq -c '.data | map(select(startswith("telemetrygen.")))'
+  "${PLATFORM_URL}${JAEGER_BASEPATH}/api/v3/services" | jq -c '.services | map(select(startswith("telemetrygen.")))'
 ```
 
-Query one trace of each service and print the tags that remain on its spans. `process` and `span` list the process tags and span tags that the test user sees in step 5:
+Find one trace of each service from the last hour, and print the tags that remain on its spans. `process` and `span` list the process tags and span tags that the test user sees in step 5:
 
 ```bash {name=install-mt-tracing-opensearch:verify-isolation}
 for ns in ${TEST_NS_A} ${TEST_NS_B}; do
   echo "== telemetrygen.${ns}"
+  TRACE_ID=$(curl -k -sS -G -H "Authorization: Bearer ${TOKEN}" \
+    "${PLATFORM_URL}${JAEGER_BASEPATH}/api/v3/traces" \
+    --data-urlencode "query.service_name=telemetrygen.${ns}" \
+    --data-urlencode "query.start_time_min=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)" \
+    --data-urlencode "query.start_time_max=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --data-urlencode "query.search_depth=1" \
+    | jq -r '.result.resourceSpans[0].scopeSpans[0].spans[0].traceId')
   curl -k -sS -H "Authorization: Bearer ${TOKEN}" \
-    "${PLATFORM_URL}${JAEGER_BASEPATH}/api/traces?service=telemetrygen.${ns}&lookback=1h&limit=1" \
+    "${PLATFORM_URL}${JAEGER_BASEPATH}/api/traces/${TRACE_ID}" \
     | jq -c '.data[0] | {process: [.processes[].tags[].key] | unique, span: [.spans[].tags[].key] | unique}'
 done
 ```
