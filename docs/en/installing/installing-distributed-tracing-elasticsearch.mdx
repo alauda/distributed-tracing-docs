@@ -958,8 +958,8 @@ Enabling SPM requires running the SpanMetrics Connector **inside Jaeger** to gen
           prometheus: # [!code callout]
             translation_strategy: UnderscoreEscapingWithoutSuffixes # keep OTel metric names without _total suffixes (add_metric_suffixes is deprecated and ignored since Jaeger v2.20.0 / collector-contrib v0.154.0)
             endpoint: "0.0.0.0:8889"
-            resource_to_telemetry_conversion:
-              enabled: true
+            resource_constant_labels:
+              included: ["*"] # by default resource attributes are dropped
         extensions:
           basicauth/monitoring: # [!code callout]
             client_auth:
