@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Alauda Distributed Tracing 安装文档测试脚本
+# Alauda Container Platform Distributed Tracing 安装文档测试脚本
 # 对应文档: docs/en/installing/installing-distributed-tracing-elasticsearch.mdx
-# 覆盖范围: 「Deploying the Alauda Build of Jaeger v2」与「Deploying the OpenTelemetry
+# 覆盖范围: 「Deploying Jaeger」与「Deploying the OpenTelemetry
 #           Collector」「Verification」章节；「(Optional) SPM」章节首期不纳入。
 # 前置步骤: TRACING_INSTALL_ES=true 且 PKG_LOG_CENTER_URL 非空时，步骤 0 自动安装
 #           ACP 日志存储 Elasticsearch（logcenter 集群插件）到 TRACING_ACP_ES_CLUSTER
@@ -134,7 +134,7 @@ _test_spm() {
 # 测试函数：分布式调用链安装（Elasticsearch）
 test_installing_distributed_tracing_elasticsearch() {
     log_info "=========================================="
-    log_info "开始 Alauda Distributed Tracing 安装测试"
+    log_info "开始 Alauda Container Platform Distributed Tracing 安装测试"
     log_info "=========================================="
 
     # 步骤 0: 加载并校验 Elasticsearch 配置。
@@ -168,7 +168,7 @@ test_installing_distributed_tracing_elasticsearch() {
         log_info "使用手动 Elasticsearch 配置: endpoint=${TRACING_ES_ENDPOINT}"
     fi
 
-    # 步骤 1: 安装 Alauda Build of OpenTelemetry v2 Operator（跨仓库前置依赖）
+    # 步骤 1: 安装 Alauda Container Platform Application Observability Operator（跨仓库前置依赖）
     log_info "步骤 1: 安装 OpenTelemetry v2 Operator"
     if [ -z "${OTEL_REPO_ROOT:-}" ]; then
         log_error "OTEL_REPO_ROOT 未注入，无法定位 opentelemetry-docs 安装 OTel Operator"
@@ -371,7 +371,7 @@ test_installing_distributed_tracing_elasticsearch() {
     fi
 
     log_success "=========================================="
-    log_success "Alauda Distributed Tracing 安装测试完成，所有验证通过！"
+    log_success "Alauda Container Platform Distributed Tracing 安装测试完成，所有验证通过！"
     log_success "=========================================="
     return 0
 }

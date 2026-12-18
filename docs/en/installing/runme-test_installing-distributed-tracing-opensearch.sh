@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Alauda Distributed Tracing 安装文档测试脚本（OpenSearch 后端）
+# Alauda Container Platform Distributed Tracing 安装文档测试脚本（OpenSearch 后端）
 # 对应文档: docs/en/installing/installing-distributed-tracing-opensearch.mdx
-# 覆盖范围: 「Deploying the Alauda Build of Jaeger v2」（含 jaeger-es-index-cleaner）、
+# 覆盖范围: 「Deploying Jaeger」（含 jaeger-es-index-cleaner）、
 #           「Deploying the OpenTelemetry Collector」「Verification」「(Optional) SPM」章节。
 #
 # 与 Elasticsearch 版的差异：
@@ -138,7 +138,7 @@ _test_spm() {
 # 测试函数：分布式调用链安装（OpenSearch）
 test_installing_distributed_tracing_opensearch() {
     log_info "=========================================="
-    log_info "开始 Alauda Distributed Tracing 安装测试 (OpenSearch)"
+    log_info "开始 Alauda Container Platform Distributed Tracing 安装测试 (OpenSearch)"
     log_info "=========================================="
 
     # 步骤 0: OpenSearch 存储后端准备
@@ -161,7 +161,7 @@ test_installing_distributed_tracing_opensearch() {
         return 0
     fi
 
-    # 步骤 1: 安装 Alauda Build of OpenTelemetry v2 Operator（跨仓库前置依赖）
+    # 步骤 1: 安装 Alauda Container Platform Application Observability Operator（跨仓库前置依赖）
     log_info "步骤 1: 安装 OpenTelemetry v2 Operator"
     if [ -z "${OTEL_REPO_ROOT:-}" ]; then
         log_error "OTEL_REPO_ROOT 未注入，无法定位 opentelemetry-docs 安装 OTel Operator"
@@ -350,7 +350,7 @@ test_installing_distributed_tracing_opensearch() {
     fi
 
     log_success "=========================================="
-    log_success "Alauda Distributed Tracing 安装测试 (OpenSearch) 完成，所有验证通过！"
+    log_success "Alauda Container Platform Distributed Tracing 安装测试 (OpenSearch) 完成，所有验证通过！"
     log_success "=========================================="
     return 0
 }

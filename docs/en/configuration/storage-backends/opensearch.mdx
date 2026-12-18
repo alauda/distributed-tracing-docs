@@ -28,6 +28,6 @@ Shards and replicas are configuration values to take special attention to, becau
 
 The `jaeger-es-rollover` tooling and Index Lifecycle Management (ILM) are specific to Elasticsearch and are not used with OpenSearch. OpenSearch uses the Index State Management (ISM) plugin rather than ILM, and the `jaeger-es-rollover init` command calls the Elasticsearch `_ilm/policy/...` endpoint, which is not compatible with the OpenSearch `_plugins/_ism/policies/...` API.
 
-For OpenSearch, Alauda Distributed Tracing uses daily time-based indices together with the `jaeger-es-index-cleaner` to enforce retention. The cleaner periodically deletes date-suffixed indices (`<prefix>-jaeger-(span|service|dependencies|sampling)-YYYY-MM-DD`) that are older than the configured retention period, without relying on rollover aliases.
+For OpenSearch, Alauda Container Platform Distributed Tracing uses daily time-based indices together with the `jaeger-es-index-cleaner` to enforce retention. The cleaner periodically deletes date-suffixed indices (`<prefix>-jaeger-(span|service|dependencies|sampling)-YYYY-MM-DD`) that are older than the configured retention period, without relying on rollover aliases.
 
-For deployment steps, see [Installing Alauda Distributed Tracing with OpenSearch](../../installing/installing-distributed-tracing-opensearch.mdx).
+For deployment steps, see [Installing Alauda Container Platform Distributed Tracing with OpenSearch](../../installing/installing-distributed-tracing-opensearch.mdx).
