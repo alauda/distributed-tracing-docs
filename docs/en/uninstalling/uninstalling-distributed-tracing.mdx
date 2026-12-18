@@ -12,7 +12,7 @@ Uninstalling the Alauda Container Platform Distributed Tracing involves deleting
 - Jaeger v2 (`jaeger`) instance
 - Jaeger namespace
 
-Optionally, you can also revoke the permission of the Alauda Container Platform Application Observability Operator to create RBAC resources, and uninstall the Operator and the Alauda Container Platform Distributed Tracing Cluster Plugin if they are no longer needed.
+Optionally, you can also revoke the permission of the Alauda Container Platform Application Observability Operator to create RBAC resources, and uninstall the Operator and the Alauda Container Platform Distributed Tracing Operator if they are no longer needed.
 
 ## Uninstalling via the web console
 
@@ -81,16 +81,13 @@ In the **Alauda Container Platform Application Observability** view of **Operato
 
 For more details, see <ExternalSiteLink name="opentelemetry" href="/uninstalling/uninstalling-opentelemetry.html" children="Uninstalling Alauda Container Platform Application Observability" />.
 
-### (Optional) Uninstall the Alauda Container Platform Distributed Tracing Cluster Plugin
+### (Optional) Uninstall the Alauda Container Platform Distributed Tracing Operator
 
 :::warning
-The Cluster Plugin provides the container images used by every Alauda Container Platform Distributed Tracing component on the target cluster. Uninstall it only after all Jaeger v2 and OpenTelemetry Collector instances on that cluster have been removed.
+First confirm that no other instance, gateway, deployment script or GitOps process uses this subscription. Uninstalling removes the image manifest and the aggregated trace query role. It does not remove the storage indices or revoke independent grants. Check the aggregated permissions afterwards. Leave image whitelist management to ACP.
 :::
 
-1. In the platform management view, navigate to **Administrator** > **Marketplace** > **Cluster Plugins**.
-2. Select the cluster where the tracing components were deployed.
-3. Find **Alauda Container Platform Distributed Tracing** (shown as **Alauda Build of Jaeger v2** for a package published before the rename) and click **Uninstall**.
-4. When prompted, confirm the action.
+In **Administrator** > **Marketplace** > **OperatorHub**, select the target cluster and uninstall **Alauda Container Platform Distributed Tracing** from `distributed-tracing-operator`.
 
 </Steps>
 
@@ -193,46 +190,29 @@ subscription.operators.coreos.com "opentelemetry-operator2" deleted
 
 For more details, see <ExternalSiteLink name="opentelemetry" href="/uninstalling/uninstalling-opentelemetry.html" children="Uninstalling Alauda Container Platform Application Observability" />.
 
-### (Optional) Uninstall the Alauda Container Platform Distributed Tracing Cluster Plugin
+### (Optional) Uninstall the Alauda Container Platform Distributed Tracing Operator
 
 :::warning
-The Cluster Plugin provides the container images used by every Alauda Container Platform Distributed Tracing component on the target cluster. Uninstall it only after all Jaeger v2 and OpenTelemetry Collector instances on that cluster have been removed.
+First confirm that no other instance, gateway, deployment script or GitOps process uses this subscription. Uninstalling removes the image manifest and the aggregated trace query role. It does not remove the storage indices or revoke independent grants. Check the aggregated permissions afterwards. Leave image whitelist management to ACP.
 :::
 
-Cluster Plugins are uninstalled by deleting their `ModuleInfo` resource **in the `global` cluster**, regardless of which cluster the plugin targets.
+On the target cluster, delete the subscription. Wait for ACP to remove the installed CSV, manifest and role.
 
-1. Run the following command in the `global` cluster to list the installed plugin. The `CLUSTER` column shows which cluster each entry targets:
+```bash {name=uninstall-tracing:delete-tracing-subscription}
+kubectl -n distributed-tracing-operator delete subscription distributed-tracing-operator
+```
 
-    ```bash {name=uninstall-tracing:list-jaeger-plugin-moduleinfo}
-    kubectl get moduleinfo -l cpaas.io/module-name=jaeger-cluster-plugin
-    ```
+```bash {name=uninstall-tracing:verify-tracing-removed}
+(
+  set -eo pipefail
+  ns=distributed-tracing-operator
+  kubectl -n "$ns" get csv -o json | jq -e 'all(.items[]; (.metadata.name | startswith("distributed-tracing-operator.")) | not)'
+  cm=$(kubectl -n "$ns" get configmap distributed-tracing-manifest --ignore-not-found -o name)
+  role=$(kubectl get clusterrole tracing.alauda.io:traces-viewer --ignore-not-found -o name)
+  test -z "$cm$role"
+)
+```
 
-2. Delete the `ModuleInfo` of the target cluster in the `global` cluster. Replace `<target-cluster>` with the name of the cluster where the tracing components were deployed:
-
-    ```bash {name=uninstall-tracing:delete-jaeger-plugin-moduleinfo}
-    kubectl delete moduleinfo -l cpaas.io/module-name=jaeger-cluster-plugin,cpaas.io/cluster-name=<target-cluster>
-    ```
-
-    **Example output**
-
-    ```text {name=uninstall-tracing:delete-jaeger-plugin-moduleinfo-output}
-    moduleinfo.cluster.alauda.io "<moduleinfo-name>" deleted
-    ```
-
-    :::note
-    Select the resource by label rather than by name: the platform renames the `ModuleInfo` after installation, so its name no longer matches the one used during installation.
-    :::
-
-3. Verify that the ConfigMap created by the plugin has been removed (run against the target cluster):
-
-    ```bash {name=uninstall-tracing:verify-jaeger-plugin-configmap-deleted}
-    kubectl get configmap jaeger-cluster-plugin-manifest -n cpaas-system
-    ```
-
-    **Example output**
-
-    ```text {name=uninstall-tracing:verify-jaeger-plugin-configmap-deleted-output}
-    Error from server (NotFound): configmaps "jaeger-cluster-plugin-manifest" not found
-    ```
+The check must print `true` and exit successfully. Investigate errors and verify ownership before cleaning up any remaining resources.
 
 </Steps>

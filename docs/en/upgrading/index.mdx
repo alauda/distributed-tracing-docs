@@ -4,24 +4,138 @@ weight: 140
 
 # Upgrading
 
-This documentation provides information about upgrading Alauda Container Platform Distributed Tracing.
+## Upgrade path \{#upgrade-path}
 
-## Upgrade Path
+This procedure starts with a **fresh installation made with the v2.1 guide** on Elasticsearch 8.x or OpenSearch 3.x. It does not cover legacy daily indices or partially migrated deployments. Both the `jaeger` and `otel` resources already exist and the storage backend already uses rollover aliases. If you run v2.0, follow the v2.1 guide first and verify that your deployment matches the starting configuration. See the [compatibility matrix](../about/release-notes/compatibility-support-matrix.mdx#supported-versions) before changing ACP.
 
-The table below contains the complete upgrade path. When upgrading, you need to upgrade the versions in sequence. Skipping a version is not supported.
+| Distributed Tracing | Delivery | Jaeger | Application Observability Operator | Forwarding Collector |
+| --- | --- | --- | --- | --- |
+| v2.1 | Cluster plugin | 2.20.0 | 0.157.0 | 0.158.0 |
+| v2.2 | Operator bundle | 2.23.0 | 0.165.0 | 0.165.0 |
 
-| No. | Alauda Container Platform Distributed Tracing | Jaeger | Alauda Container Platform Application Observability Operator |
-| --- | ------------------------- | ------ | ----------------------------------------- |
-| 1   | v2.0.z                    | 2.16.0 | 0.147.0                                   |
-| 2   | v2.1.z                    | 2.20.0 | 0.157.0                                   |
-| 3   | v2.2.z                    | 2.23.0 | 0.165.0                                   |
+Multi-tenant tracing is a v2.2 Technology Preview for new installations only. This upgrade keeps OAuth2 Proxy and the existing authentication and service names.
 
-Each Alauda Container Platform Distributed Tracing version is deployed by the Alauda Container Platform Application Observability Operator listed in the same row, so both must be upgraded within the same step, as described in the procedures below. For the Alauda Container Platform versions supported by each release, see the [Compatibility and support matrix](../about/release-notes/compatibility-support-matrix.mdx).
+## Prepare for the upgrade \{#prepare}
 
-:::info
-In the version numbers above, the `.z` indicates the latest available patch version for that minor release.
-When performing an upgrade, you should always use the most recent patch version to ensure you benefit from the latest security updates and bug fixes.
-The latest patch versions for each release can be found in the [Release Notes](../about/release-notes/).
-:::
+1. Schedule a maintenance window. The Application Observability Operator upgrade can roll **all** managed Collectors, including pinned Jaeger instances. Buffered spans may be lost. Back up the deployment source, Secrets, CRs and storage using your normal secure backup process. Keep the old packages, images and whitelist entries during the rollback window.
+2. On the target cluster, use Bash, `jq`, `curl` and `kubectl` as a cluster administrator. Adjust the v2.1 defaults below. Record both UIDs, the storage prefix, replicas, image references and any customizations. Generate traces through the forwarding Collector and save a trace ID, service name and time range. Check login and, if enabled, SPM.
 
-<Overview overviewHeaders={[]} />
+   ```bash {name=upgrade-tracing:baseline}
+   export JAEGER_NS="jaeger-system"
+   export JAEGER_INSTANCE_NAME="jaeger"
+   kubectl -n cpaas-system get configmap jaeger-cluster-plugin-manifest -o json |
+     jq '.data | {version,jaeger: ."jaeger-image",proxy: ."oauth2-proxy-image"}'
+   kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" otel -o json |
+     jq '.items[] | {name:.metadata.name,uid:.metadata.uid,image:.spec.image,
+       sidecars:[.spec.additionalContainers[]? | {name,image}],replicas:.spec.replicas,
+       indices:[.spec.config.extensions.jaeger_storage.backends[]? | .[] | .indices.index_prefix]}'
+   ```
+
+3. Complete the storage checks for [Elasticsearch 8.x](./upgrading-distributed-tracing-elasticsearch.mdx#storage-checks) or [OpenSearch 3.x](./upgrading-distributed-tracing-opensearch.mdx#storage-checks). Keep the original prefix, read/write aliases, retention policy, endpoint, credentials and `max_trace_duration`. Do not repeat the installation. Skip rollover initialization unless the OpenSearch checks identify overlapping legacy templates.
+4. Check clients against the [v3 query API](../about/release-notes/v2-2-0.mdx#upgrade-notes). Check all Collector configurations and deployment sources using <ExternalSiteLink name="opentelemetry" href="/upgrading/upgrading-opentelemetry.html#preparing-for-the-upgrade" children="Preparing for the Upgrade" />. Use `opentelemetry.io/v1beta1`. Check that `otel` follows the Operator default image. If you pinned the forwarding Collector, update the pin separately to the supported v2.2 image during the Operator upgrade. If automatic RBAC is enabled, add permissions for Roles and RoleBindings before upgrading. The v2.1 tracing defaults do not enable automatic RBAC.
+5. Review custom Jaeger configurations. Remove `sniffing.use_https`, `disable_health_check`, `health_check_timeout_startup`, `send_get_body_as` and `bulk_processing.max_actions`. Move top-level `tags_as_fields` to `indices.spans.tags_as_fields`. Use full authenticator IDs such as `basicauth/monitoring`. Verify mounted file permissions and test with `jaeger validate --config=file:/path/to/config.yaml` using the target binary. Apply incompatible changes with the new image in one update. The examples below target the unmodified v2.1 installation, with or without SPM.
+
+   Check the live Jaeger storage configuration for the removed keys and the old field location. The default v2.1 example prints an empty array. Review any reported paths before continuing.
+
+   ```bash {name=upgrade-tracing:check-storage-config}
+   kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" -o json |
+     jq -e '[.spec.config.extensions.jaeger_storage.backends[] | .[] |
+       paths as $path | ($path | map(tostring) | join(".")) |
+       select(.=="sniffing.use_https" or .=="disable_health_check" or
+              .=="health_check_timeout_startup" or .=="send_get_body_as" or
+              .=="bulk_processing.max_actions" or .=="tags_as_fields")]'
+   ```
+
+## Install the new subscription \{#subscribe}
+
+Keep the old ModuleInfo and `cpaas-system/jaeger-cluster-plugin-manifest`. [Subscribe to Distributed Tracing](../installing/distributed-tracing-operator.mdx#before-you-begin) and verify the installed CSV and role. This step alone should leave both CRs and running Pods unchanged. Switch automation to the new ConfigMap. Read both image references from one snapshot.
+
+```bash {name=upgrade-tracing:images}
+images=$(kubectl -n distributed-tracing-operator get cm distributed-tracing-manifest -o json |
+  jq -ec '.data | select(."jaeger-version"=="2.23.0" and (.version|startswith("v2.2.")))') || exit 1
+JAEGER_IMAGE=$(jq -er '."jaeger-image" | select(length>0)' <<<"$images") || exit 1
+JOAUTH2_PROXY_IMAGE=$(jq -er '."oauth2-proxy-image" | select(length>0)' <<<"$images") || exit 1
+export JAEGER_IMAGE JOAUTH2_PROXY_IMAGE
+```
+
+## Upgrade Application Observability \{#upgrade-otel}
+
+Follow <ExternalSiteLink name="opentelemetry" href="/upgrading/upgrading-opentelemetry.html#upgrading-the-operator" children="Upgrading the Operator" />. Confirm the pending plan targets `opentelemetry-operator2.v0.165.0` with the intended build suffix. Approve only that plan. Wait for the installed CSV to succeed and for both Deployments to stabilize. Verify that the forwarding Collector now uses 0.165.0 and Jaeger still runs 2.20.0.
+
+## Update the instances \{#update-instances}
+
+Apply the equivalent changes to your GitOps source if it manages these resources. The commands below retain the direct or load-balancing exporter and keep SPM enabled if it was enabled in v2.1. They replace the deprecated Prometheus resource conversion setting where present. Use the same shell throughout the procedure. Stop on any failed check. Server dry runs check admission only.
+
+```bash {name=upgrade-tracing:update-collector}
+(
+  set -eo pipefail
+  patch='{"spec":{"config":{"exporters":{"prometheus":{"resource_to_telemetry_conversion":null,"resource_constant_labels":{"included":["*"]}}}}}}'
+  kubectl -n "$JAEGER_NS" patch opentelemetrycollector otel --type=merge -p "$patch" --dry-run=server
+  kubectl -n "$JAEGER_NS" patch opentelemetrycollector otel --type=merge -p "$patch"
+  kubectl -n "$JAEGER_NS" rollout status deployment/otel-collector --timeout=300s
+)
+```
+
+New v2.2 deployments add Kubernetes attributes and namespace suffixes. To opt in later, first grant [RBAC permissions](../installing/installing-distributed-tracing-opensearch.mdx#granting-the-opentelemetry-operator-permission-to-create-rbac-resources). Copy the `k8s_attributes` and `transform/service-ns` processor definitions from the installation guide, insert them between `memory_limiter` and `batch` in the traces pipeline, and update service filters, dashboards and alerts. Historical service names stay unchanged.
+
+Update Jaeger and the named OAuth2 Proxy sidecar together. This patch preserves other containers, arguments, volumes and storage settings. It adds the pre-stop delay used by new installations. Merge any existing lifecycle hooks manually.
+
+```bash {name=upgrade-tracing:update-jaeger}
+(
+  set -eo pipefail
+  patch=$(kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" -o json |
+    jq -ec --arg image "${JAEGER_IMAGE:?}" --arg proxy "${JOAUTH2_PROXY_IMAGE:?}" '
+      .spec as $s |
+      select(([$s.additionalContainers[]|select(.name=="oauth2-proxy")]|length)==1) |
+      select($s.lifecycle.preStop == null) |
+      {metadata:{resourceVersion:.metadata.resourceVersion},spec:{
+        image:$image, lifecycle:{preStop:{sleep:{seconds:10}}},
+        additionalContainers:($s.additionalContainers | map(if .name=="oauth2-proxy" then .image=$proxy else . end))
+      }} |
+      if $s.config.exporters.prometheus.resource_to_telemetry_conversion.enabled==true then
+        .spec.config.exporters.prometheus={resource_to_telemetry_conversion:null,resource_constant_labels:{included:["*"]}}
+      else . end')
+  kubectl -n "$JAEGER_NS" patch opentelemetrycollector "$JAEGER_INSTANCE_NAME" --type=merge -p "$patch" --dry-run=server
+  kubectl -n "$JAEGER_NS" patch opentelemetrycollector "$JAEGER_INSTANCE_NAME" --type=merge -p "$patch"
+  kubectl -n "$JAEGER_NS" rollout status "deployment/$JAEGER_INSTANCE_NAME-collector" --timeout=300s
+)
+```
+
+For scheduled maintenance jobs, update the image references in the job definitions from `jaeger-es-rollover-image` and `jaeger-es-index-cleaner-image` as applicable. Keep existing ILM or ISM management. For shared OpenSearch clusters, follow the [legacy template checks](./upgrading-distributed-tracing-opensearch.mdx#shared-opensearch) before retiring the old plugin.
+
+## Verify and retire the old plugin \{#verify}
+
+Wait for reconciliation. A rollout command can finish before the Operator creates the next revision. Compare CR UIDs with the baseline. Confirm the new Pod images and image IDs, readiness, and absence of repeated restarts or export errors.
+
+```bash {name=upgrade-tracing:verify}
+kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" otel -o custom-columns=NAME:.metadata.name,UID:.metadata.uid,IMAGE:.spec.image
+kubectl -n "$JAEGER_NS" get pods -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[*].ready,IMAGE:.spec.containers[*].image,ID:.status.containerStatuses[*].imageID
+```
+
+1. Sign in through the existing URL. Find the saved trace by ID and service. Send new spans through `otel`, search by service and open a new trace. Check downstream clients and the Monitor tab if you use SPM.
+   To verify the data directly as a cluster administrator, set `TRACE_ID` to each saved ID in turn. The commands use the v2.1 extension Service and query base path.
+
+   ```bash {name=upgrade-tracing:find-trace}
+   (
+     set -eo pipefail
+     base=$(kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" -o jsonpath='{.spec.config.extensions.jaeger_query.base_path}')
+     service="${JAEGER_INSTANCE_NAME}-collector-extension:16686"
+     kubectl get --raw "/api/v1/namespaces/$JAEGER_NS/services/$service/proxy$base/api/v3/traces/${TRACE_ID:?}" |
+       jq -es --arg id "$TRACE_ID" 'any(.[].result.resourceSpans[]?.scopeSpans[]?.spans[]?; .traceId==$id)'
+   )
+   ```
+
+2. Repeat the backend checks. Confirm read access to old data and successful writes after rollover. Verify a replacement Pod can start and serve queries. Ensure no deployment or script still reads the old manifest.
+3. After the rollback window, switch to the **global** cluster. List the old plugin instances and delete only the verified ModuleInfo for your target cluster. Return to the target cluster and confirm the old manifest disappears while the new one and trace queries still work.
+
+   ```bash {name=upgrade-tracing:retire}
+   kubectl get moduleinfo -l cpaas.io/module-name=jaeger-cluster-plugin -L cpaas.io/cluster-name
+   ```
+
+   ```bash {name=upgrade-tracing:delete-old}
+   kubectl delete moduleinfo "${OLD_MODULE_NAME:?Set OLD_MODULE_NAME to the verified name}"
+   ```
+
+## Recovery \{#recovery}
+
+On failure, pause rollout and retain both delivery mechanisms. Restore the saved Jaeger configuration, proxy and image together, then restore the forwarding Collector configuration and verify ingestion and historical reads. Do not roll Jaeger back below 2.20.0. Treat an Application Observability rollback as a separate cluster-wide operation. Check CRD and Collector compatibility with support before changing that Operator. Never delete indices, Secrets or CRs to roll back this upgrade.

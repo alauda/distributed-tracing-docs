@@ -6,4 +6,4 @@
   version: "2.2"
 - name: opentelemetry
   base: /opentelemetry
-  version: "2.1"
+  version: "2.2"

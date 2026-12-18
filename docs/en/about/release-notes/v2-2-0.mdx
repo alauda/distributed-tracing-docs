@@ -1,0 +1,26 @@
+---
+weight: 11000
+---
+
+# Alauda Container Platform Distributed Tracing v2.2.0
+
+This release includes Jaeger and Jaeger UI 2.23.0. Use Application Observability v2.2 (Operator and Collector 0.165.0). See the [compatibility matrix](./compatibility-support-matrix.mdx#supported-versions).
+
+## New features and enhancements
+
+- The [Distributed Tracing Operator](../../installing/distributed-tracing-operator.mdx#before-you-begin) replaces the cluster plugin. Its static bundle supplies five component images and a trace query role. Continue to manage both `OpenTelemetryCollector` resources yourself.
+- New installations enrich spans with Kubernetes resource attributes and qualify service names with the namespace where available. Review service filters, SPM dashboards and alerts when adopting this configuration.
+- [Multi-tenant tracing with OpenSearch](../../multi-tenant-tracing/index.mdx#multi-tenant-tracing) is a **Technology Preview** for new deployments. The gateway uses namespace permissions to filter trace results.
+- Jaeger UI now displays **Attributes**, **Events**, **Resource** and **Name** in place of Tags, Logs, Process and Operation. It adds **All Services** search and uses OTLP JSON for viewing and downloading traces. Check scripts that parse exported traces.
+
+## Upgrade notes \{#upgrade-notes}
+
+Follow the [upgrade path](../../upgrading/index.mdx#upgrade-path) from a v2.1 installation. The Tracing subscription is separate from the old plugin. Approving it leaves existing instances on their configured images. Upgrading Application Observability can restart every managed Collector, including Jaeger.
+
+- Jaeger removed legacy service, operation and trace search routes such as `/api/services` and `/api/traces?service=...`. Check integrations including Kiali before upgrading. A successful `/api/traces/{id}` lookup alone does not establish compatibility. Use `/api/v3/services` (the list is in `services`), `/api/v3/operations`, `/api/v3/trace-summaries` for search results and `/api/v3/traces` for full traces in OTLP format.
+- Review [configuration changes](../../upgrading/index.mdx#prepare), including removed storage options, authentication extension IDs and Prometheus resource labels. Existing v2.1 rollover aliases and policies remain in use. Check [shared OpenSearch templates](../../upgrading/upgrading-distributed-tracing-opensearch.mdx#shared-opensearch) for overlapping patterns.
+- Legacy ACP Tracing users must [migrate to v2.1 first](../../migrating/index.mdx#migrating).
+
+## Changes to upstream Jaeger \{#changes-to-upstream-jaeger}
+
+The Alauda build embeds the Alauda distribution of Jaeger UI 2.23.0, uses scratch-based images and updates Go and Collector dependencies. It incorporates upstream compatibility changes for the new dependencies and fixes for concurrent access in memory storage and gRPC logging in remote storage tests.

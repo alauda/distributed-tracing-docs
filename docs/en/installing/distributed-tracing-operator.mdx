@@ -1,0 +1,106 @@
+---
+weight: 5
+---
+
+# Installing the Distributed Tracing Operator
+
+Install `distributed-tracing-operator` once per target cluster. Its static OLM bundle provides a versioned image manifest and the `tracing.alauda.io:traces-viewer` ClusterRole. There is no controller Pod or Tracing CR. You create and maintain the Jaeger and forwarding Collector `OpenTelemetryCollector` resources. The separately installed Application Observability Operator manages their workloads.
+
+## Before you begin \{#before-you-begin}
+
+Upload the Distributed Tracing v2.2 extension to the **target cluster** and check that it is available in the platform catalog. Use a cluster administrator account, Bash, `kubectl`, `jq`, `base64` and `gzip`. Run all commands here against that cluster. Keep the v2.1 cluster plugin during an upgrade.
+
+:::warning
+Use the exact installation namespace `distributed-tracing-operator`. The cluster-wide role has a fixed namespace ownership label. Installing elsewhere can leave trace query permissions behind after uninstall.
+:::
+
+```bash {name=tracing-operator:preflight}
+kubectl get subscriptions.operators.coreos.com -A -o json |
+  jq -r '.items[] | select(.spec.name=="distributed-tracing-operator") | [.metadata.namespace,.metadata.name] | @tsv'
+kubectl -n distributed-tracing-operator get cm distributed-tracing-manifest --ignore-not-found
+kubectl get clusterrole tracing.alauda.io:traces-viewer --ignore-not-found
+kubectl -n cpaas-system get packagemanifest distributed-tracing-operator \
+  -o jsonpath='{range .status.channels[*]}{.name}{"\t"}{.currentCSV}{"\n"}{end}'
+```
+
+For a first installation the first three commands must return no objects. Stop on errors or ownership conflicts. If the correct subscription already exists, skip creation and check its [installed version](#verify). Confirm that `stable` offers v2.2.
+
+## Subscribe \{#subscribe}
+
+Choose **one** method.
+
+- **Web console** — In **Administrator** > **Marketplace** > **OperatorHub**, select the target cluster and **Alauda Container Platform Distributed Tracing**. Select all namespaces, the installation namespace `distributed-tracing-operator`, channel `stable` and manual approval.
+- **CLI** — Create the dedicated namespace if it is absent, then submit the subscription.
+
+  ```bash {name=tracing-operator:subscribe}
+  kubectl create namespace distributed-tracing-operator --dry-run=client -o yaml | kubectl apply -f -
+  kubectl create -f - <<'EOF'
+  apiVersion: operators.coreos.com/v1alpha1
+  kind: Subscription
+  metadata:
+    name: distributed-tracing-operator
+    namespace: distributed-tracing-operator
+    annotations:
+      cpaas.io/target-namespaces: ""
+  spec:
+    name: distributed-tracing-operator
+    channel: stable
+    source: platform
+    sourceNamespace: cpaas-system
+    installPlanApproval: Manual
+  EOF
+  ```
+
+Wait for ACP to create the cluster-wide OperatorGroup and a pending InstallPlan. Inspect the plan referenced by this subscription.
+
+```bash {name=tracing-operator:inspect}
+ns=distributed-tracing-operator
+kubectl -n "$ns" get operatorgroup -o yaml >&2
+plan=$(kubectl -n "$ns" get subscription "$ns" -o jsonpath='{.status.installPlanRef.name}')
+[ "$plan" = "${EXPECTED_PLAN:-$plan}" ] || exit 1
+resources=$(kubectl -n "$ns" get installplan "${plan:?Wait for the InstallPlan}" -o json |
+  jq -ec '[.status.plan[].resource]') || exit 1
+jq -r '.[] | [.kind,.name] | @tsv' <<<"$resources" >&2
+role=$(jq -er '.[] | select(.kind=="ClusterRole") | .manifest' <<<"$resources") || exit 1
+case "$role" in
+  data:application/x-gzip\;base64,*)
+    # ACP can return a flushed gzip stream without a trailer. Validate the decoded JSON.
+    role=$(printf '%s' "${role#*,}" | base64 -d | gzip -dc 2>/dev/null || true) ;;
+esac
+jq -e 'select(.kind=="ClusterRole" and .metadata.name=="tracing.alauda.io:traces-viewer") | .metadata.labels' <<<"$role"
+```
+
+Check that the plan installs only the expected ClusterServiceVersion (CSV), ConfigMap and ClusterRole. The role labels `olm.owner`, `olm.owner.kind` and `olm.owner.namespace` must identify the full CSV name, `ClusterServiceVersion` and `distributed-tracing-operator`. Approve that plan in the console or in the same shell.
+
+```bash {name=tracing-operator:approve}
+kubectl -n distributed-tracing-operator patch installplan "${plan:?Inspect the plan first}" \
+  --type=merge -p '{"spec":{"approved":true}}'
+```
+
+## Verify the installation \{#verify}
+
+Wait until the installed CSV reaches `Succeeded`. Check the manifest against that CSV each time you prepare a deployment. Stop if this check fails. The static bundle does not repair manual changes.
+
+```bash {name=tracing-operator:verify}
+(
+  set -eo pipefail
+  ns=distributed-tracing-operator
+  installed=$(kubectl -n "$ns" get subscription "$ns" -o json |
+    jq -er '(.status.installedCSV // "") | select(startswith("distributed-tracing-operator.v2.2."))')
+  csv=$(kubectl -n "$ns" get csv "$installed" -o json | jq -ec 'select(.status.phase=="Succeeded")')
+  kubectl -n "$ns" get configmap distributed-tracing-manifest -o json |
+    jq -e --argjson csv "$csv" '
+      .data as $d | $csv.spec.relatedImages as $images |
+      select(any(.metadata.ownerReferences[]?; .uid==$csv.metadata.uid and .name==$csv.metadata.name)) |
+      select($d.version==("v"+$csv.spec.version) and $d["jaeger-version"]=="2.23.0") |
+      select(($images | map(.name) | sort)==["jaeger","jaeger-es-index-cleaner","jaeger-es-rollover","oauth2-proxy","observability-gateway"]) |
+      select(all($images[]; (.image|length)>0 and .image==$d[.name+"-image"])) | $d'
+  kubectl get clusterrole tracing.alauda.io:traces-viewer -o json |
+    jq -e --arg csv "$installed" --arg ns "$ns" '.metadata.labels |
+      .["olm.owner"]==$csv and .["olm.owner.kind"]=="ClusterServiceVersion" and .["olm.owner.namespace"]==$ns'
+)
+```
+
+Use the full source references from the ConfigMap. ACP applies its `ImageWhiteList` when it creates Pods. Verify the actual image and `imageID` on the Pods after deployment. The forwarding Collector uses the Application Observability Operator's default image.
+
+Return to your installation or upgrade procedure. Approving a later Tracing bundle updates the manifest and role. Update your deployment source and explicitly roll out any new images to existing instances.

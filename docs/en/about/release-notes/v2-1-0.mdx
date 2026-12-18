@@ -30,7 +30,7 @@ Only the features documented on this site are supported. Undocumented features a
 
 ## New Features and Enhancements
 
-- **Alauda Container Platform Distributed Tracing cluster plugin**: The container images required by the tracing components are now delivered by a dedicated cluster plugin. Installing the plugin synchronizes the images to the built-in registry and publishes their addresses in the `jaeger-cluster-plugin-manifest` ConfigMap, so the installation procedure reads image addresses from the cluster instead of hard-coding them. See [Installing Alauda Container Platform Distributed Tracing with Elasticsearch](../../installing/installing-distributed-tracing-elasticsearch.mdx).
+- **Alauda Container Platform Distributed Tracing cluster plugin**: The container images required by the tracing components are now delivered by a dedicated cluster plugin. Installing the plugin synchronizes the images to the built-in registry and publishes their addresses in the `jaeger-cluster-plugin-manifest` ConfigMap, so the installation procedure reads image addresses from the cluster instead of hard-coding them. See the v2.1 installation guide for this plugin.
 
 - **Horizontally scalable Service Performance Monitoring**: SPM can now be scaled out. A front OpenTelemetry Collector load-balances spans by `service` to the Jaeger tier, so that each `(service, operation)` time series is aggregated by a single writer and the RED metrics stay accurate even when both tiers run with multiple replicas. See [Service Performance Monitoring (SPM)](../../configuration/spm.mdx#configuration).
 
@@ -38,7 +38,7 @@ Only the features documented on this site are supported. Undocumented features a
 
 ## Upgrade Notes \{#upgrade-notes}
 
-This release moves from Alauda Container Platform Application Observability Operator 0.147.0 and Jaeger 2.16.0 to Operator 0.157.0 and Jaeger 2.20.0. The following changes can alter the behavior of an existing configuration. Review them before upgrading, and follow [Upgrading Alauda Container Platform Distributed Tracing with Elasticsearch](../../upgrading/upgrading-distributed-tracing-elasticsearch.mdx) or [Upgrading Alauda Container Platform Distributed Tracing with OpenSearch](../../upgrading/upgrading-distributed-tracing-opensearch.mdx) for the procedure.
+This release moves from Alauda Container Platform Application Observability Operator 0.147.0 and Jaeger 2.16.0 to Operator 0.157.0 and Jaeger 2.20.0. The following changes can alter the behavior of an existing configuration. Review them before upgrading, and follow the Elasticsearch or OpenSearch upgrade procedure in the v2.1 documentation.
 
 ### Legacy Elasticsearch rotation flags are rejected
 
