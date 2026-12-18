@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alauda Distributed Tracing 卸载文档测试脚本
+# Alauda Container Platform Distributed Tracing 卸载文档测试脚本
 # 对应文档: docs/en/uninstalling/uninstalling-distributed-tracing.mdx
 # 覆盖范围: 「Uninstalling via the CLI」章节；「via the web console」为 UI 操作不可自动化。
 
@@ -46,7 +46,7 @@ _delete_and_verify() {
 # 测试函数：分布式调用链卸载
 test_uninstalling_distributed_tracing() {
     log_info "=========================================="
-    log_info "开始 Alauda Distributed Tracing 卸载测试"
+    log_info "开始 Alauda Container Platform Distributed Tracing 卸载测试"
     log_info "=========================================="
 
     # 步骤 1: 设置环境变量（JAEGER_NS / JAEGER_INSTANCE_NAME）
@@ -97,7 +97,7 @@ test_uninstalling_distributed_tracing() {
     fi
 
     log_success "=========================================="
-    log_success "Alauda Distributed Tracing 卸载测试完成，所有验证通过！"
+    log_success "Alauda Container Platform Distributed Tracing 卸载测试完成，所有验证通过！"
     log_success "=========================================="
     return 0
 }

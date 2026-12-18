@@ -2,29 +2,29 @@
 weight: 20
 ---
 
-# Installing Alauda Distributed Tracing with Elasticsearch
+# Installing Alauda Container Platform Distributed Tracing with Elasticsearch
 
-Installing the Alauda Distributed Tracing platform involves the following steps:
+Installing the Alauda Container Platform Distributed Tracing platform involves the following steps:
 
-1. Installing the Alauda Build of OpenTelemetry v2 Operator
-2. Deploying the Alauda Build of Jaeger v2
+1. Installing the Alauda Container Platform Application Observability Operator
+2. Deploying Jaeger
 3. Deploying the OpenTelemetry Collector to forward traces to Jaeger
 
-## Installing the Alauda Build of OpenTelemetry v2 Operator \{#installing-the-alauda-build-of-opentelemetry-v2-operator}
+## Installing the Alauda Container Platform Application Observability Operator \{#installing-the-alauda-container-platform-application-observability-operator}
 
-The Alauda Build of OpenTelemetry v2 Operator manages the lifecycle of Jaeger v2 and OpenTelemetry Collector instances. You must install this Operator before deploying any tracing components.
+The Alauda Container Platform Application Observability Operator manages the lifecycle of Jaeger v2 and OpenTelemetry Collector instances. You must install this Operator before deploying any tracing components.
 
 ### Installing via the web console
 
-Follow the instructions in the <ExternalSiteLink name="opentelemetry" href="/installing/install-opentelemetry.html#installing-via-the-web-console" children="Installing via the web console" /> section of the Alauda Build of OpenTelemetry v2 documentation.
+Follow the instructions in the <ExternalSiteLink name="opentelemetry" href="/installing/install-opentelemetry.html#installing-via-the-web-console" children="Installing via the web console" /> section of the Alauda Container Platform Application Observability documentation.
 
 ### Installing via the CLI
 
-Follow the instructions in the <ExternalSiteLink name="opentelemetry" href="/installing/install-opentelemetry.html#installing-via-the-cli" children="Installing via the CLI" /> section of the Alauda Build of OpenTelemetry v2 documentation.
+Follow the instructions in the <ExternalSiteLink name="opentelemetry" href="/installing/install-opentelemetry.html#installing-via-the-cli" children="Installing via the CLI" /> section of the Alauda Container Platform Application Observability documentation.
 
-## Deploying the Alauda Build of Jaeger v2 \{#deploying-the-alauda-build-of-jaeger-v2}
+## Deploying Jaeger \{#deploying-jaeger}
 
-Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by the Alauda Build of OpenTelemetry v2 Operator. It uses a [backend storage](../configuration/storage-backends/index.mdx) and integrates with the Alauda Container Platform authentication system through an OAuth2 Proxy sidecar.
+Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by the Alauda Container Platform Application Observability Operator. It uses a [backend storage](../configuration/storage-backends/index.mdx) and integrates with the Alauda Container Platform authentication system through an OAuth2 Proxy sidecar.
 
 **Prerequisites**
 
@@ -817,4 +817,4 @@ Once traces are generated, navigate to the **Monitor** tab in the Jaeger UI to v
 
 ## Uninstalling
 
-To remove the Alauda Distributed Tracing components from your cluster, follow [Uninstalling Alauda Distributed Tracing](../uninstalling/uninstalling-distributed-tracing.mdx).
+To remove the Alauda Container Platform Distributed Tracing components from your cluster, follow [Uninstalling Alauda Container Platform Distributed Tracing](../uninstalling/uninstalling-distributed-tracing.mdx).
