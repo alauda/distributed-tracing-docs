@@ -7,3 +7,6 @@
 - name: opentelemetry
   base: /opentelemetry
   version: "2.2"
+- name: distributed-tracing-v21
+  base: /distributed-tracing
+  version: "2.1"

@@ -2,13 +2,13 @@
 #
 # 更新 docs/en/ MDX 文档中的 Jaeger 版本引用。
 # 用法：./hack/update-jaeger-version.sh <旧版本> <新版本>
-# 示例：./hack/update-jaeger-version.sh 2.20.0 2.24.0
+# 示例：./hack/update-jaeger-version.sh 2.23.0 2.24.0
 #
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
   echo "用法：$0 <旧版本> <新版本>"
-  echo "示例：$0 2.20.0 2.24.0"
+  echo "示例：$0 2.23.0 2.24.0"
   exit 1
 fi
 
@@ -29,15 +29,9 @@ fi
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DOCS_DIR="$REPO_ROOT/docs/en"
-MIGRATION_FILE="$DOCS_DIR/migrating/migrating-from-acp-tracing.mdx"
 
 if [[ ! -d "$DOCS_DIR" ]]; then
   echo "错误：未找到文档目录 $DOCS_DIR" >&2
-  exit 1
-fi
-
-if [[ ! -f "$MIGRATION_FILE" ]]; then
-  echo "错误：未找到迁移文档 $MIGRATION_FILE" >&2
   exit 1
 fi
 
@@ -62,13 +56,4 @@ while IFS= read -r -d '' file; do
   fi
 done < <(find "$DOCS_DIR" -type f -name '*.mdx' -print0)
 
-# 迁移文档中的版本号和镜像 tag 都应随 Jaeger 版本一起更新。
-migration_updated=0
-if grep -Fq -- "$OLD_VERSION" "$MIGRATION_FILE"; then
-  OLD_VERSION="$OLD_VERSION" NEW_VERSION="$NEW_VERSION" \
-    perl -pi -e 's{(?<![0-9.])\Q$ENV{OLD_VERSION}\E(?![0-9.])}{$ENV{NEW_VERSION}}g' "$MIGRATION_FILE"
-  echo "  已更新迁移文档：${MIGRATION_FILE#"$REPO_ROOT/"}"
-  migration_updated=1
-fi
-
-echo "更新完成：$link_file_count 个文件中的链接、$migration_updated 个迁移文档已更新。"
+echo "更新完成：已更新 $link_file_count 个文件中的链接。"

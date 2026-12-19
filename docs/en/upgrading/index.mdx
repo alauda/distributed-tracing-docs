@@ -64,12 +64,18 @@ Follow <ExternalSiteLink name="opentelemetry" href="/upgrading/upgrading-opentel
 
 ## Update the instances \{#update-instances}
 
-Apply the equivalent changes to your GitOps source if it manages these resources. The commands below retain the direct or load-balancing exporter and keep SPM enabled if it was enabled in v2.1. They replace the deprecated Prometheus resource conversion setting where present. Use the same shell throughout the procedure. Stop on any failed check. Server dry runs check admission only.
+Apply the equivalent changes to your GitOps source if it manages these resources. The commands below retain the direct or load-balancing exporter and keep SPM enabled if it was enabled in v2.1. They replace the deprecated Prometheus resource conversion setting only when it is enabled. Use the same shell throughout the procedure. Stop on any failed check. Server dry runs check admission only.
 
 ```bash {name=upgrade-tracing:update-collector}
 (
   set -eo pipefail
-  patch='{"spec":{"config":{"exporters":{"prometheus":{"resource_to_telemetry_conversion":null,"resource_constant_labels":{"included":["*"]}}}}}}'
+  patch=$(kubectl -n "$JAEGER_NS" get opentelemetrycollector otel -o json |
+    jq -ec 'if .spec.config.exporters.prometheus.resource_to_telemetry_conversion.enabled==true then
+      {metadata:{resourceVersion:.metadata.resourceVersion},spec:{config:{exporters:{prometheus:{
+        resource_to_telemetry_conversion:null,resource_constant_labels:{included:["*"]}
+      }}}}}
+    else {} end')
+  if [ "$patch" = '{}' ]; then exit 0; fi
   kubectl -n "$JAEGER_NS" patch opentelemetrycollector otel --type=merge -p "$patch" --dry-run=server
   kubectl -n "$JAEGER_NS" patch opentelemetrycollector otel --type=merge -p "$patch"
   kubectl -n "$JAEGER_NS" rollout status deployment/otel-collector --timeout=300s
