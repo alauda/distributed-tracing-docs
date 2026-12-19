@@ -29,15 +29,10 @@ $ yarn install
 
 ```bash
 # 用法: ./hack/update-jaeger-version.sh <旧版本> <新版本>
-./hack/update-jaeger-version.sh 2.20.0 2.24.0
+./hack/update-jaeger-version.sh 2.23.0 2.24.0
 ```
 
-脚本只更新以下内容：
-
-- `docs/en/**/*.mdx` 中以 `https://github.com/alauda-mesh/jaeger/tree/v<旧版本>/` 开头的链接；
-- [migrating-from-acp-tracing.mdx](./docs/en/migrating/migrating-from-acp-tracing.mdx) 中出现的旧版本，包括正文、表格以及命令输出示例中的镜像 tag。
-
-其他 MDX 文档中的版本说明不会被修改，以免覆盖与特定 Jaeger 版本相关的历史或行为说明。
+脚本只更新 `docs/en/**/*.mdx` 中以 `https://github.com/alauda-mesh/jaeger/tree/v<旧版本>/` 开头的链接，保留历史版本说明。迁移指南由 `release-2.1` 分支维护。
 
 ### Jaeger 新版本内容同步更新
 

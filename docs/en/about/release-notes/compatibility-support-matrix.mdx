@@ -2,7 +2,7 @@
 weight: 9000
 ---
 
-# Compatibility and support matrix
+# Compatibility and support matrix \{#supported-versions}
 
 The following table shows the compatibility and support matrix between Alauda Container Platform Distributed Tracing and Alauda Container Platform versions.
 
@@ -14,5 +14,5 @@ The following table shows the compatibility and support matrix between Alauda Co
 
 :::note
 - Alauda Container Platform Distributed Tracing is deployed through the OpenTelemetry Operator, so the OpenTelemetry Operator version must match the version listed in the table.
-- The Alauda Container Platform Distributed Tracing Cluster Plugin is required for v2.1 and later. See [Installing](../../installing/).
+- v2.1 uses the `jaeger-cluster-plugin` cluster plugin. v2.2 requires a separate [Distributed Tracing Operator subscription](../../installing/distributed-tracing-operator.mdx#subscribe).
 :::
