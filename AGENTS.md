@@ -8,4 +8,4 @@
 
 ## MDX 文档约束
 
-- 内链引用其他文档时，需要添加 anchor，例如 `[Upgrade Notes](../about/release-notes/v2-1-0.mdx#upgrade-notes)` 引用 `## Upgrade Notes \{#upgrade-notes}`，否则 yarn lint 报错。
+- 内链引用其他文档时，需要添加 anchor，例如 `[Upgrade Notes](../about/release-notes/v2-2-0.mdx#upgrade-notes)` 引用 `## Upgrade Notes \{#upgrade-notes}`，否则 yarn lint 报错。

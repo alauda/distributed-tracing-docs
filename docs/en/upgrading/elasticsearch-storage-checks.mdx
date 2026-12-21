@@ -2,11 +2,11 @@
 weight: 20
 ---
 
-# Upgrading Distributed Tracing with Elasticsearch
+# Elasticsearch Storage Checks
 
-Start with [Prepare for the upgrade](./index.mdx#prepare) for a v2.1 Elasticsearch deployment. Run these checks before installing the new subscription and repeat them after the upgrade.
+Start with [Prepare for the upgrade](./upgrading-distributed-tracing.mdx#prepare) for a v2.1 Elasticsearch deployment. Run these checks before installing the new subscription and repeat them after the upgrade.
 
-## Storage checks \{#storage-checks}
+## Check ILM, templates and aliases \{#storage-checks}
 
 Use the original `ES_ENDPOINT`, `ES_USER`, `ES_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original Elasticsearch 8.x instance from a trusted client with the backend CA configured. Substitute the actual policy name if you customized it.
 
@@ -36,4 +36,6 @@ Verify that each write alias has exactly one write index and that the read alias
 
 Elasticsearch 8.x uses composable templates. The change to legacy OpenSearch template patterns does not affect these templates.
 
-Check any custom prefix ending in a hyphen against the actual index and alias names before running maintenance tools. Continue with [Install the new subscription](./index.mdx#subscribe), upgrade Application Observability and both instances, then [verify the upgrade](./index.mdx#verify).
+Check any custom prefix ending in a hyphen against the actual index and alias names before running maintenance tools.
+
+Before the upgrade, continue with [Install the new subscription](./upgrading-distributed-tracing.mdx#subscribe). After the upgrade, return to [Verify and retire the old plugin](./upgrading-distributed-tracing.mdx#verify).

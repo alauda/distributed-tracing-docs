@@ -32,7 +32,7 @@ $ yarn install
 ./hack/update-jaeger-version.sh 2.23.0 2.24.0
 ```
 
-脚本只更新 `docs/en/**/*.mdx` 中以 `https://github.com/alauda-mesh/jaeger/tree/v<旧版本>/` 开头的链接，保留历史版本说明。迁移指南由 `release-2.1` 分支维护。
+脚本只更新 `docs/en/**/*.mdx` 中 Jaeger 上游仓库 `https://github.com/jaegertracing/jaeger` 的版本化目录和文件链接（`tree`、`blob`），保留历史版本说明。迁移指南由 `release-2.1` 分支维护。
 
 ### Jaeger 新版本内容同步更新
 

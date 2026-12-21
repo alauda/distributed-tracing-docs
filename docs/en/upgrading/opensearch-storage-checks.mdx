@@ -1,12 +1,12 @@
 ---
-weight: 10
+weight: 30
 ---
 
-# Upgrading Distributed Tracing with OpenSearch
+# OpenSearch Storage Checks
 
-Start with [Prepare for the upgrade](./index.mdx#prepare) for a v2.1 OpenSearch deployment. Run these checks before installing the new subscription and repeat them after the upgrade.
+Start with [Prepare for the upgrade](./upgrading-distributed-tracing.mdx#prepare) for a v2.1 OpenSearch deployment. Run these checks before installing the new subscription and repeat them after the upgrade.
 
-## Storage checks \{#storage-checks}
+## Check ISM, templates and aliases \{#storage-checks}
 
 Use the original `OPENSEARCH_ENDPOINT`, `OPENSEARCH_USER`, `OPENSEARCH_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original OpenSearch 3.x instance from a trusted client with the backend CA configured. Substitute the actual policy name if you customized it.
 
@@ -39,11 +39,13 @@ Verify that each write alias has exactly one write index and that the read alias
 
 For one prefix, keep the existing templates. When multiple prefixes share an OpenSearch cluster, inspect the `dependencies` and `sampling` patterns printed above. Legacy patterns such as `*jaeger-dependencies-*` can apply the wrong settings to another prefix. Jaeger 2.23 generates prefix-specific patterns, but updating the image leaves stored templates unchanged.
 
-If patterns overlap, back up the templates and have the storage administrator review all affected prefixes. After [installing the new subscription](./index.mdx#subscribe), refresh the affected templates for each prefix.
+If patterns overlap, back up the templates and have the storage administrator review all affected prefixes. After [installing the new subscription](./upgrading-distributed-tracing.mdx#subscribe), refresh the affected templates for each prefix.
 
 - With unmodified templates, intact read/write aliases and all original `-000001` indices still present, rerun only the `jaeger-es-rollover init` Job in step 6 of [Deploying Jaeger](../installing/installing-distributed-tracing-opensearch.mdx#deploying-jaeger). Use `jaeger-es-rollover-image` from the new manifest and the **original** namespace, endpoint, Secret, prefix and policy name. Verify the Job and delete it before repeating for the next prefix.
 - If any initial index has expired, aliases are missing, or templates were customized, avoid rerunning `init`. It can recreate bootstrap indices or aliases and overwrite custom templates. Have the storage administrator update only the overlapping patterns.
 
 Repeat the checks for every prefix. Changes affect future indices only. Existing data and settings remain in place.
 
-Check any custom prefix ending in a hyphen against the actual index and alias names before running maintenance tools. Continue with [Install the new subscription](./index.mdx#subscribe), upgrade Application Observability and both instances, then [verify the upgrade](./index.mdx#verify).
+Check any custom prefix ending in a hyphen against the actual index and alias names before running maintenance tools.
+
+Before the upgrade, continue with [Install the new subscription](./upgrading-distributed-tracing.mdx#subscribe). After the upgrade, return to [Verify and retire the old plugin](./upgrading-distributed-tracing.mdx#verify).

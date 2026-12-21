@@ -40,17 +40,16 @@ if ! command -v perl >/dev/null 2>&1; then
   exit 1
 fi
 
-OLD_LINK_PREFIX="https://github.com/alauda-mesh/jaeger/tree/v${OLD_VERSION}/"
-NEW_LINK_PREFIX="https://github.com/alauda-mesh/jaeger/tree/v${NEW_VERSION}/"
+UPSTREAM="https://github.com/jaegertracing/jaeger"
 
 echo "正在更新 Jaeger 版本：$OLD_VERSION -> $NEW_VERSION"
 
-# 仅更新指定 Jaeger 仓库 tree 链接中的版本，不修改其他版本说明。
+# 仅更新 Jaeger 上游仓库的 tree 和 blob 链接中的版本，不修改其他版本说明。
 link_file_count=0
 while IFS= read -r -d '' file; do
-  if grep -Fq -- "$OLD_LINK_PREFIX" "$file"; then
-    OLD_LINK_PREFIX="$OLD_LINK_PREFIX" NEW_LINK_PREFIX="$NEW_LINK_PREFIX" \
-      perl -pi -e 's{\Q$ENV{OLD_LINK_PREFIX}\E}{$ENV{NEW_LINK_PREFIX}}g' "$file"
+  if grep -Fq -e "$UPSTREAM/tree/v$OLD_VERSION/" -e "$UPSTREAM/blob/v$OLD_VERSION/" "$file"; then
+    UPSTREAM="$UPSTREAM" OLD_VERSION="$OLD_VERSION" NEW_VERSION="$NEW_VERSION" \
+      perl -pi -e 's{(\Q$ENV{UPSTREAM}\E/(?:tree|blob)/v)\Q$ENV{OLD_VERSION}\E/}{$1$ENV{NEW_VERSION}/}g' "$file"
     echo "  已更新链接：${file#"$REPO_ROOT/"}"
     link_file_count=$((link_file_count + 1))
   fi
