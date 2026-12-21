@@ -66,7 +66,7 @@ Follow <ExternalSiteLink name="opentelemetry" href="/upgrading/upgrading-opentel
 
 ## Update the instances \{#update-instances}
 
-Apply the equivalent changes to your GitOps source if it manages these resources. The commands below retain the direct or load-balancing exporter and keep SPM enabled if it was enabled in v2.1. They replace the deprecated Prometheus resource conversion setting only when it is enabled. Use the same shell throughout the procedure. Stop on any failed check. Server dry runs check admission only. To adopt the new service naming convention, [add namespace suffixes](#namespace-suffixes) after verification.
+Apply the equivalent changes to your GitOps source if it manages these resources. The commands below retain the direct or load-balancing exporter and keep SPM enabled if it was enabled in v2.1. They replace the deprecated Prometheus resource conversion setting only when it is enabled. Use the same shell throughout the procedure. Stop on any failed check. Server dry runs check admission only. After verifying the existing service names and retiring the old plugin, [add namespace suffixes](#namespace-suffixes).
 
 ```bash {name=upgrade-tracing:update-collector}
 (
@@ -145,9 +145,9 @@ kubectl -n "$JAEGER_NS" get pods -o custom-columns=NAME:.metadata.name,READY:.st
    kubectl delete moduleinfo "${OLD_MODULE_NAME:?Set OLD_MODULE_NAME to the verified name}"
    ```
 
-## (Optional) Add Kubernetes attributes and namespace suffixes \{#namespace-suffixes}
+## Add Kubernetes attributes and namespace suffixes \{#namespace-suffixes}
 
-Complete the upgrade and verify the existing service names first. New v2.2 installations enrich spans with Kubernetes metadata and qualify service names as `<service>.<namespace>`. Enable this separately on the **forwarding Collector** (`otel`) when your clients, filters, SPM dashboards and alerts are ready for the new names. Historical traces keep their original names.
+To complete the upgrade, configure the **forwarding Collector** (`otel`) to enrich spans with Kubernetes metadata and qualify service names as `<service>.<namespace>`. Prepare clients, filters, SPM dashboards and alerts for the new names before applying the change. Historical traces keep their original names.
 
 ### Grant permissions
 

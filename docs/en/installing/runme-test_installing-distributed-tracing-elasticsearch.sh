@@ -275,6 +275,13 @@ test_installing_distributed_tracing_elasticsearch() {
         return 1
     }
 
+    local rollover_image
+    rollover_image=$(tracing_block config-tracing-elasticsearch:rollover-image) || return 1
+    if [ "$rollover_image" != "$JAEGER_ES_ROLLOVER_IMAGE" ]; then
+        log_error "存储配置与安装文档的 rollover 镜像不一致"
+        return 1
+    fi
+
     # 步骤 5: 设置 Jaeger 默认环境变量
     log_info "步骤 5: 设置 Jaeger 默认环境变量"
     eval "$(runme print install-tracing-elasticsearch:set-jaeger-defaults)" || {

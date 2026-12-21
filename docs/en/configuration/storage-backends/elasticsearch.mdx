@@ -88,8 +88,10 @@ To learn more about rollover index management in Jaeger refer to this [article](
 
 The `jaeger-es-rollover` image address is published by the [Distributed Tracing Operator](../../installing/distributed-tracing-operator.mdx#verify) in the `distributed-tracing-manifest` ConfigMap, so that it always matches the deployed Jaeger version:
 
-```bash
-export JAEGER_ES_ROLLOVER_IMAGE=$(kubectl -n distributed-tracing-operator get configmap distributed-tracing-manifest -o jsonpath='{.data.jaeger-es-rollover-image}')
+```bash {name=config-tracing-elasticsearch:rollover-image}
+JAEGER_ES_ROLLOVER_IMAGE=$(kubectl -n distributed-tracing-operator get configmap distributed-tracing-manifest -o jsonpath='{.data.jaeger-es-rollover-image}') || exit 1
+export JAEGER_ES_ROLLOVER_IMAGE
+echo "${JAEGER_ES_ROLLOVER_IMAGE:?Missing rollover image}"
 ```
 
 The following command prepares Elasticsearch for rollover deployment:
