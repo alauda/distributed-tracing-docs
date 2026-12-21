@@ -162,6 +162,8 @@ kubectl -n opentelemetry-operator2 rollout status \
 
 Apply the following change to your GitOps source or run the commands below. The patch adds two processor definitions and replaces only the traces processor list. It preserves the metrics pipeline and the direct or load-balancing exporter. If the precheck fails, merge the changes manually. Keep custom processors and place `k8s_attributes` before `transform/service-ns` and both before `batch`.
 
+The Operator may update the Collector status after restarting. If `kubectl` reports a `Conflict`, wait for reconciliation and review the current `otel` spec. If the original processor list is unchanged, rerun the entire block to read a fresh `resourceVersion`.
+
 For a cluster domain other than `cluster.local`, adjust the escaped domain in the expression. The transform skips spans without a namespace, names already ending in the namespace and fully qualified Kubernetes Service names.
 
 ```bash {name=upgrade-tracing:enable-namespace-suffixes}
