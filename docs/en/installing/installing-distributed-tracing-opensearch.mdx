@@ -6,7 +6,7 @@ weight: 10
 
 Installing the Alauda Container Platform Distributed Tracing platform involves the following steps:
 
-1. Installing the Alauda Container Platform Distributed Tracing Cluster Plugin
+1. Installing the Alauda Container Platform Distributed Tracing Operator
 2. Granting the Alauda Container Platform Application Observability Operator permission to create RBAC resources
 3. Installing the Alauda Container Platform Application Observability Operator
 4. Deploying Jaeger
@@ -21,64 +21,9 @@ Starting in ACP 4.5, the following Extensions have new names:
 Search for the new names when you download the Extensions from the Customer Portal. An Extension package published before the rename still shows the former name in the platform after you upload it.
 :::
 
-## Installing the Alauda Container Platform Distributed Tracing Cluster Plugin \{#installing-the-alauda-container-platform-distributed-tracing-cluster-plugin}
+## Installing the Distributed Tracing Operator \{#installing-the-distributed-tracing-operator}
 
-The Alauda Container Platform Distributed Tracing Cluster Plugin ships the container images required by the tracing components: Jaeger (`jaeger`, `jaeger-es-rollover`, `jaeger-es-index-cleaner`) and OAuth2 Proxy. Installing the plugin synchronizes these images to the platform's built-in registry and creates a ConfigMap named `jaeger-cluster-plugin-manifest` in the `cpaas-system` namespace of the target cluster. Later steps read the image addresses from this ConfigMap.
-
-### Installing via the web console
-
-1. In the platform management view, navigate to **Administrator** > **Marketplace** > **Cluster Plugins**.
-2. Select the cluster where the tracing components will be deployed.
-3. Find **Alauda Container Platform Distributed Tracing** (shown as **Alauda Build of Jaeger v2** for a package published before the rename) and click **Install**. The plugin requires no installation parameters.
-
-:::note
-If the plugin is not listed, download the plugin package from the Customer Portal and publish it to the platform with the `violet` tool, or contact technical support.
-:::
-
-### Installing via the CLI
-
-Cluster Plugins are installed by creating a `ModuleInfo` resource **in the `global` cluster**, regardless of which cluster the plugin targets.
-
-1. Run the following command in the `global` cluster to check the published plugin versions:
-
-    ```bash {name=install-tracing-opensearch:list-jaeger-plugin-versions}
-    kubectl get moduleconfigs -l cpaas.io/module-name=jaeger-cluster-plugin \
-      -o custom-columns=NAME:.metadata.name,VERSION:.spec.version
-    ```
-
-2. Create a `ModuleInfo` resource in the `global` cluster to install the plugin. Replace `<target-cluster>` with the name of the cluster where the tracing components will be deployed, and `<plugin-version>` with a version from the previous step:
-
-    ```bash {name=install-tracing-opensearch:create-jaeger-plugin-moduleinfo}
-    kubectl apply -f - <<EOF
-    apiVersion: cluster.alauda.io/v1alpha1
-    kind: ModuleInfo
-    metadata:
-      labels:
-        cpaas.io/cluster-name: <target-cluster>
-        cpaas.io/module-name: jaeger-cluster-plugin
-        cpaas.io/module-type: plugin
-      name: <target-cluster>-jaeger-cluster-plugin
-    spec:
-      config: {}
-      version: <plugin-version>
-    EOF
-    ```
-
-    The platform rewrites `metadata.name` while it admits the resource, and stores the record as `<target-cluster>-<hash>`. The name you applied does not exist afterwards, so running this command again reports `AlreadyExists` for a name you never wrote and creates nothing. Identify the record by its labels, as the next step does.
-
-3. Verify the installation in the `global` cluster:
-
-    ```bash {name=install-tracing-opensearch:verify-jaeger-plugin-moduleinfo}
-    kubectl get moduleinfo -l cpaas.io/module-name=jaeger-cluster-plugin
-    ```
-
-    The plugin is installed successfully when the `STATUS` column shows `Running`.
-
-4. Verify that the ConfigMap has been created in the target cluster (run against the target cluster):
-
-    ```bash {name=install-tracing-opensearch:verify-jaeger-plugin-configmap}
-    kubectl get configmap jaeger-cluster-plugin-manifest -n cpaas-system
-    ```
+Follow [Installing the Distributed Tracing Operator](../installing/distributed-tracing-operator.mdx#before-you-begin) on the target cluster. Verify the installed CSV, image manifest and query role before continuing.
 
 ## Granting the Alauda Container Platform Application Observability Operator Permission to Create RBAC Resources \{#granting-the-opentelemetry-operator-permission-to-create-rbac-resources}
 
@@ -162,8 +107,8 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
 
 **Prerequisites**
 
-- The **Alauda Container Platform Distributed Tracing** (previously **Alauda Build of Jaeger v2**) Cluster Plugin is installed.
-- The **Alauda Container Platform Application Observability** (previously **Alauda Build of OpenTelemetry v2**) Operator is installed.
+- The Distributed Tracing Operator v2.2 is installed in `distributed-tracing-operator`.
+- The **Alauda Container Platform Application Observability** (previously **Alauda Build of OpenTelemetry v2**) Operator 0.165.0 is installed.
 - An OpenSearch 3.x instance is available, and you have the endpoint URL, username, and password for it.
 - An active ACP CLI (`kubectl`) session by a cluster administrator with the `cluster-admin` role.
 
@@ -179,7 +124,7 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
 
     Replace the placeholder values with your actual OpenSearch credentials.
 
-2. Retrieve platform configuration from the cluster and the Jaeger-related container images from the ConfigMap created by the Alauda Container Platform Distributed Tracing Cluster Plugin:
+2. Retrieve platform configuration from the cluster and the Jaeger-related container images from the ConfigMap created by the Alauda Container Platform Distributed Tracing Operator:
 
     ```bash {name=install-tracing-opensearch:get-platform-config}
     export PLATFORM_URL=$(kubectl -nkube-public get configmap global-info -o jsonpath='{.data.platformURL}')
@@ -197,13 +142,16 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
       export OIDC_CLIENT_SECRET=$(kubectl -nkube-public get configmap global-info -o jsonpath='{.data.oidcClientSecret}')
     fi
 
-    export JAEGER_IMAGE=$(kubectl -ncpaas-system get configmap jaeger-cluster-plugin-manifest -o jsonpath='{.data.jaeger-image}')
-    export JAEGER_ES_ROLLOVER_IMAGE=$(kubectl -ncpaas-system get configmap jaeger-cluster-plugin-manifest -o jsonpath='{.data.jaeger-es-rollover-image}')
-    export JOAUTH2_PROXY_IMAGE=$(kubectl -ncpaas-system get configmap jaeger-cluster-plugin-manifest -o jsonpath='{.data.oauth2-proxy-image}')
+    images=$(kubectl -n distributed-tracing-operator get configmap distributed-tracing-manifest -o json |
+      jq -ec '.data | select(.version | startswith("v2.2."))') || exit 1
+    JAEGER_IMAGE=$(jq -er '."jaeger-image" | select(length>0)' <<<"$images") || exit 1
+    JAEGER_ES_ROLLOVER_IMAGE=$(jq -er '."jaeger-es-rollover-image" | select(length>0)' <<<"$images") || exit 1
+    JOAUTH2_PROXY_IMAGE=$(jq -er '."oauth2-proxy-image" | select(length>0)' <<<"$images") || exit 1
+    export JAEGER_IMAGE JAEGER_ES_ROLLOVER_IMAGE JOAUTH2_PROXY_IMAGE
     ```
 
     :::note
-    Verify that commands completes without errors.
+    Stop if any command fails or an image reference is empty.
     :::
 
 3. Set default environment variables. You can adjust these values to match your deployment requirements:
@@ -886,7 +834,7 @@ After installing all components, verify the end-to-end tracing pipeline by gener
 
 2. Open the Jaeger UI at `<platform-url>/clusters/<cluster-name>/jaeger`. 
 
-    Select the `telemetrygen.<JAEGER_NS>` service, such as `telemetrygen.jaeger-system`, from the **Service** dropdown and click **Find Traces** to verify that the generated traces are visible. Open one of the traces: the process of the service lists the `k8s.namespace.name` and `k8s.pod.name` tags that the `k8s_attributes` processor recorded.
+    Select the `telemetrygen.<JAEGER_NS>` service, such as `telemetrygen.jaeger-system`, from the **Service** dropdown and click **Find Traces** to verify that the generated traces are visible. Open one of the traces: the service resource lists the `k8s.namespace.name` and `k8s.pod.name` attributes that the `k8s_attributes` processor recorded.
 
     Run the following command to print the Jaeger UI URL:
 

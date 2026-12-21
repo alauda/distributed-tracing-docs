@@ -67,12 +67,12 @@
       "generation_method": "ai_agent_reading",
       "updated_at": "2026-11-11T02:53:35Z"
     },
-    "docs/en/about/release-notes/v2-1-0.mdx": {
-      "sha256": "87c9757206f0615015899319654c11342a28c8b77e42239d7543b619f15d8788",
-      "size": 10333,
-      "description": "Release notes for Alauda Container Platform Distributed Tracing v2.1.0, delivered through Alauda Container Platform Application Observability Operator 0.156.0 with Jaeger 2.20.0. Documents supported features (Jaeger v2 backend with collector and query roles, multi-protocol ingestion for OTLP, Jaeger, Zipkin and Kafka, Elasticsearch 8.x and OpenSearch 3.x storage, head- and tail-based sampling, Service Performance Monitoring, Prometheus metrics, Operator-driven deployment), new capabilities (Alauda Container Platform Distributed Tracing cluster plugin image delivery, horizontally scalable SPM, configurable max_trace_duration), and upgrade notes covering rejected legacy Elasticsearch rotation flags, the move of date_layout and rollover_frequency under rotation.periodic, the query time-range padding change from 1h to 24h, the spanmetrics to span_metrics rename, the ignored add_metric_suffixes option, redundant without_* telemetry settings, and the flat string map requirement for service.telemetry.resource.",
+    "docs/en/about/release-notes/v2-2-0.mdx": {
+      "sha256": "89bcf03eff56496e5fa93a76b9baa255583bdcc4139071daad6e320952b0e84b",
+      "size": 2958,
+      "description": "Distributed Tracing v2.2.0 introduces the Distributed Tracing Operator, Jaeger 2.23.0 and Application Observability 0.165.0. Covers namespace-qualified service names, the OpenSearch multi-tenant technology preview, query API changes and the upgrade from v2.1.",
       "generation_method": "ai_agent_reading",
-      "updated_at": "2026-11-11T02:53:35Z"
+      "updated_at": "2026-12-21T10:07:37Z"
     },
     "docs/en/apis/index.mdx": {
       "sha256": "6fbb8970c1513fcd4ec4fd62ef265aad96e22688403da378b36260bbfb668d3b",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Alauda Container Platform Distributed Tracing 安装文档测试脚本（OpenSearch 后端）
 # 对应文档: docs/en/installing/installing-distributed-tracing-opensearch.mdx
-# 覆盖范围: 「Installing the Alauda Container Platform Distributed Tracing Cluster Plugin」（仅 CLI 安装方案）、
+# 覆盖范围: 「Installing the Alauda Container Platform Distributed Tracing Operator」（仅 CLI 安装方案）、
 #           「Granting the ... Operator Permission to Create RBAC Resources」、
 #           「Deploying Jaeger」（含 ISM policy 与 jaeger-es-rollover init）、
 #           「Deploying the OpenTelemetry Collector」「Verification」「(Optional) SPM」章节。
@@ -34,7 +34,7 @@ set -e
 source "$FRAMEWORK_ROOT/framework/common.sh"
 source "$FRAMEWORK_ROOT/framework/verify.sh"
 # tracing 项目钩子：提供 telemetrygen 镜像解析公共函数 tracing_telemetrygen_image，
-# 以及 Jaeger v2 集群插件共享安装函数 tracing_install_jaeger_plugin（均与 ES 版共用）。
+# 以及 Tracing Operator 共享安装函数 tracing_install_operator（均与 ES 版共用）。
 # run.sh 引擎对 --project tracing 已自动 source 本文件，这里显式声明依赖、便于独立运行与阅读。
 source "$FRAMEWORK_ROOT/projects/tracing/project.sh"
 
@@ -217,16 +217,8 @@ test_installing_distributed_tracing_opensearch() {
         return 0
     fi
 
-    # 步骤 1: 安装 Alauda Container Platform Distributed Tracing 集群插件（文档「Installing the Alauda Build
-    # of Jaeger v2 Cluster Plugin > Installing via the CLI」章节。两篇安装文档的该章节
-    # 内容一致，安装逻辑抽象为共享函数、按 runme 前缀参数化，见
-    # docs-runme-tests/projects/tracing/jaeger-plugin.sh；后续 get-platform-config
-    # 从插件创建的 ConfigMap 读取 Jaeger 相关镜像地址）
-    log_info "步骤 1: 安装 Alauda Container Platform Distributed Tracing 集群插件（CLI 方式）"
-    tracing_install_jaeger_plugin "install-tracing-opensearch" || {
-        log_error "Jaeger v2 集群插件安装失败"
-        return 1
-    }
+    log_info "安装并核对 Distributed Tracing Operator"
+    tracing_install_operator || return 1
 
     # 步骤 1.1-1.2: 授权 Operator 创建 RBAC 资源；Operator 已在运行时按文档重启
     local operator_ns="opentelemetry-operator2"
@@ -279,6 +271,9 @@ test_installing_distributed_tracing_opensearch() {
         log_error "OTel Operator 安装失败"
         return 1
     }
+    # 重装时旧租约可能仍有效，Pod Ready 后还要等新 leader。
+    source "$OTEL_REPO_ROOT/docs/en/installing/_otel-operator-common.sh" || return 1
+    otel_wait_operator_ready || return 1
 
     # 步骤 3: 注入 OpenSearch 连接环境变量（替代文档步骤 1 的占位符）
     log_info "步骤 3: 设置 OpenSearch 连接环境变量"
@@ -292,6 +287,13 @@ test_installing_distributed_tracing_opensearch() {
         log_error "拉取平台配置失败"
         return 1
     }
+
+    local rollover_image
+    rollover_image=$(tracing_block config-tracing-opensearch:rollover-image) || return 1
+    if [ "$rollover_image" != "$JAEGER_ES_ROLLOVER_IMAGE" ]; then
+        log_error "存储配置与安装文档的 rollover 镜像不一致"
+        return 1
+    fi
 
     # 步骤 5: 设置 Jaeger 默认环境变量
     log_info "步骤 5: 设置 Jaeger 默认环境变量"
@@ -533,6 +535,7 @@ EOF
     fi
 
     log_success "=========================================="
+    retry_command 'tracing_verify_images oauth2-proxy "$JOAUTH2_PROXY_IMAGE"' 30 5 || return 1
     log_success "Alauda Container Platform Distributed Tracing 安装测试 (OpenSearch) 完成，所有验证通过！"
     log_success "=========================================="
     return 0

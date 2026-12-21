@@ -1,0 +1,41 @@
+---
+weight: 20
+---
+
+# Elasticsearch Storage Checks
+
+Start with [Prepare for the upgrade](./upgrading-distributed-tracing.mdx#prepare) for a v2.1 Elasticsearch deployment. Run these checks before installing the new subscription and repeat them after the upgrade.
+
+## Check ILM, templates and aliases \{#storage-checks}
+
+Use the original `ES_ENDPOINT`, `ES_USER`, `ES_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original Elasticsearch 8.x instance from a trusted client with the backend CA configured. Substitute the actual policy name if you customized it.
+
+```bash {name=upgrade-tracing-elasticsearch:storage}
+(
+  set -eo pipefail
+  url="${ES_ENDPOINT:?}"
+  auth="${ES_USER:?}:${ES_PASS:?}"
+  prefix="${JAEGER_ES_INDEX_PREFIX:?}"
+  policy="jaeger-ilm-policy"
+  curl -fsS -u "$auth" "$url/_ilm/policy/$policy" | jq -e --arg p "$policy" 'has($p)'
+  curl -fsS -u "$auth" "$url/_index_template/$prefix-jaeger-*" |
+    jq -e '.index_templates | select(length>0) | map(.name)'
+  curl -fsS -u "$auth" "$url/_alias/$prefix-jaeger-*" |
+    jq -e --arg prefix "$prefix" '
+      [.[].aliases] as $aliases |
+      ["span","service","dependencies","sampling"] | all(.[];
+        ($prefix+"-jaeger-"+.) as $base |
+        any($aliases[]; has($base+"-read")) and
+        ([$aliases[] | select(.[$base+"-write"].is_write_index==true)] | length)==1)'
+  curl -fsS -u "$auth" "$url/$prefix-jaeger-span-write/_ilm/explain" |
+    jq -e --arg p "$policy" '.indices | length>0 and all(.[]; .managed and .policy==$p and .step!="ERROR")'
+)
+```
+
+Verify that each write alias has exactly one write index and that the read aliases still include the expected historical indices. Confirm that ILM manages the active span index without errors. The v2.1 installation already sets `create_mappings: false` and `rotation.auto_rollover`. Preserve both. Do not recreate the policy, bootstrap indices or aliases.
+
+Elasticsearch 8.x uses composable templates. The change to legacy OpenSearch template patterns does not affect these templates.
+
+Check any custom prefix ending in a hyphen against the actual index and alias names before running maintenance tools.
+
+Before the upgrade, continue with [Install the new subscription](./upgrading-distributed-tracing.mdx#subscribe). After the upgrade, return to [Verify and retire the old plugin](./upgrading-distributed-tracing.mdx#verify).

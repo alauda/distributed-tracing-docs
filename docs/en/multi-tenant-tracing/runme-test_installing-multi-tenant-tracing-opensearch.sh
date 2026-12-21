@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 多租户调用链安装文档测试脚本（OpenSearch 后端）
 # 对应文档: docs/en/multi-tenant-tracing/installing-multi-tenant-tracing-opensearch.mdx
-# 覆盖范围: 集群插件（CLI）、OTel Operator RBAC 授权、带网关的 Jaeger、平台 Collector、
+# 覆盖范围: Tracing Operator（CLI）、OTel Operator RBAC 授权、带网关的 Jaeger、平台 Collector、
 #           租户隔离验证（文档注释块：ServiceAccount token 替代测试用户）、(Optional) SPM、
-#           Uninstalling 的第 2、3 步（第 1 步委托卸载文档，由编排脚本调用）。
+#           Uninstalling 的第 2 步（第 1 步委托卸载文档，由编排脚本调用）。
 #
 # 可选环境变量:
 #   TRACING_JAEGER_ES_INDEX_PREFIX  覆盖文档默认索引前缀 acp-${CLUSTER_NAME}
@@ -20,7 +20,7 @@ set -e
 
 source "$FRAMEWORK_ROOT/framework/common.sh"
 source "$FRAMEWORK_ROOT/framework/verify.sh"
-# tracing 项目钩子：tracing_install_jaeger_plugin、tracing_telemetrygen_image、
+# tracing 项目钩子：tracing_install_operator、tracing_telemetrygen_image、
 # tracing_reset_ism_policy、tracing_verify_ism_attached 等
 source "$FRAMEWORK_ROOT/projects/tracing/project.sh"
 
@@ -287,19 +287,8 @@ test_installing_multi_tenant_tracing_opensearch() {
     fi
     mkdir -p "$MT_WORK_DIR"
 
-    # 步骤 1: 集群插件（CLI 章节代码块 1-3）；第 3 参传空：本文档的目标集群侧校验在步骤 2
-    log_info "步骤 1: 安装 Jaeger v2 集群插件（CLI 方式）"
-    tracing_install_jaeger_plugin "$MT_PREFIX" "" "" || {
-        log_error "Jaeger v2 集群插件安装失败"
-        return 1
-    }
-
-    log_info "步骤 2: 验证插件在目标集群创建的资源"
-    _mt_run_and_check "${MT_PREFIX}:verify-jaeger-plugin-resources" "$(cat <<'EOF'
-+ observability-gateway
-+ tracing.alauda.io:traces-viewer
-EOF
-)" || return 1
+    log_info "安装并核对 Distributed Tracing Operator"
+    tracing_install_operator || return 1
 
     # 步骤 3-4: Operator 创建 RBAC 的授权；Operator 已在运行时按文档重启
     local operator_running=false
@@ -350,6 +339,9 @@ EOF
         log_error "OTel Operator 安装失败"
         return 1
     }
+    # 重装时旧租约可能仍有效，Pod Ready 后还要等新 leader。
+    source "$OTEL_REPO_ROOT/docs/en/installing/_otel-operator-common.sh" || return 1
+    otel_wait_operator_ready || return 1
 
     log_info "步骤 6: 设置 OpenSearch 连接变量、拉取平台配置与默认变量"
     export OPENSEARCH_ENDPOINT="$TRACING_OPENSEARCH_ENDPOINT"
@@ -490,19 +482,24 @@ EOF
     fi
 
     log_success "=========================================="
+    retry_command 'tracing_verify_images observability-gateway "$GATEWAY_IMAGE"' 30 5 || return 1
     log_success "多租户调用链安装测试 (OpenSearch) 完成，所有验证通过！"
     log_success "=========================================="
     return 0
 }
 
-# 文档 Uninstalling 第 2、3 步，以及脚本自建的测试命名空间。
+# 文档 Uninstalling 第 2 步，以及脚本自建的测试命名空间。
 # 第 1 步（删除 Collector 与 Jaeger 命名空间）由编排脚本调用卸载文档测试完成，须先于本函数执行。
 cleanup_installing_multi_tenant_tracing_opensearch() {
     log_info "=========================================="
     log_info "清理多租户调用链测试资源"
     log_info "=========================================="
 
-    _mt_load_env || return 1
+    # 此时静态清单可能已卸载，只需要命名空间和实例名。
+    local defaults
+    defaults=$(runme print uninstall-tracing:set-env) && [ -n "$defaults" ] && eval "$defaults" || return 1
+    export TEST_NS_A="${TRACING_MT_TEST_NS_A:-mt-tracing-a}"
+    export TEST_NS_B="${TRACING_MT_TEST_NS_B:-mt-tracing-b}"
 
     log_info "删除网关的集群级 RBAC"
     _mt_run_strict "${MT_PREFIX}:delete-gateway-rbac" || {
