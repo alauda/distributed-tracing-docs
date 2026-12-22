@@ -1,5 +1,9 @@
 ---
 weight: 20
+i18n:
+  additionalPrompts: |
+    Keep Alauda product names and the short names "Application Observability" and "Distributed Tracing" in English, including in headings and link text.
+    In Chinese, translate "replica" and "replicas" as 副本.
 ---
 
 # Installing Alauda Container Platform Distributed Tracing with Elasticsearch
@@ -709,8 +713,8 @@ After Jaeger v2 is running, deploy an OpenTelemetry Collector instance to receiv
       8. The trace pipeline receives data via OTLP and Zipkin, processes it through the processors above, and exports to both the `debug` exporter (for logging) and `otlp_grpc/traces` (for forwarding to Jaeger). Keep this processor order: `k8s_attributes` before `transform/service-ns`, and `batch` last, because after batching the Collector no longer knows which connection a span came from.
     </Callouts>
 
-    :::note The OTLP gRPC exporter is named `otlp_grpc`
-    The exporter type name is `otlp_grpc`, not `otlp`. The former name still works as a deprecated alias, but the Collector then logs a deprecation warning at startup for each affected component instance, and upstream intends to remove the alias in a future release.
+    :::note OTLP gRPC exporter
+    Use `otlp_grpc` as the exporter type. The Collector still accepts the deprecated alias `otlp` and logs a warning at startup for each instance that uses `otlp`. The upstream project plans to remove `otlp` in a future release.
     :::
 
 2. Render the manifest with `envsubst` and apply the configuration:

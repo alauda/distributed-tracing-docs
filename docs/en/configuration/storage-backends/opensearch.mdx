@@ -93,7 +93,7 @@ Jaeger never creates a lifecycle policy. `jaeger-es-rollover init` only verifies
 
     A complete policy covering all four index types is shown in [Installing Alauda Container Platform Distributed Tracing with OpenSearch](../../installing/installing-distributed-tracing-opensearch.mdx#deploying-jaeger).
 
-2. Run the initializer with `ES_USE_ILM=true` and `ES_ILM_POLICY_NAME` set to the policy name. These variables keep their `ES_` prefix on OpenSearch:
+2. Set `ES_USE_ILM` to `true`. Set `ES_ILM_POLICY_NAME` to the name of the ISM policy. Keep the `ES_` prefix on both variables when you run the initializer on OpenSearch.
 
     ```bash
     nerdctl run -it --rm --net=host \
