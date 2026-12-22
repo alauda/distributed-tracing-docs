@@ -131,36 +131,36 @@ _spm_ha_pod_services() {
 }
 
 # 单次收集逐副本 service 并校验。
-# 返回: 0=完整通过(无重复且并集==count)；2=无重复但不完整；1=发现跨副本重复(失败)
-# 副作用: 设置 __SPM_HA_UNIQ_COUNT。
+# 返回: 0=完整通过(读取全部副本，服务集合完整且无重复)；2=无重复但不完整；1=发现跨副本重复(失败)
 _spm_ha_collect_once() {
-    local count="$1" tmpdir pods pod
-    tmpdir=$(mktemp -d)
+    local count="$1" pods pod services all="" dup expected read_ok=0 replicas=0
     pods=$(kubectl -n "$JAEGER_NS" get pod -l app.kubernetes.io/name=jaeger-collector \
-        --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}')
+        --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}') || return 2
     for pod in $pods; do
-        if _spm_ha_pod_services "$pod" "$__SPM_HA_SUFFIX_RE" > "$tmpdir/$pod"; then
-            log_info "  副本 ${pod} 聚合 service: [$(tr '\n' ' ' < "$tmpdir/$pod")]"
+        replicas=$((replicas + 1))
+        if services=$(_spm_ha_pod_services "$pod" "$__SPM_HA_SUFFIX_RE"); then
+            read_ok=$((read_ok + 1))
+            log_info "  副本 ${pod} 聚合 service: [${services//$'\n'/ }]"
+            all+="$services"$'\n'
         else
-            log_warn "  副本 ${pod} 的 :8889 指标读取失败（pods/proxy），本轮按空计"
+            log_warn "  副本 ${pod} 的 :8889 指标读取失败（pods/proxy）"
         fi
     done
 
-    local all dup uniq_count
-    all=$(cat "$tmpdir"/* 2>/dev/null | sort)
-    dup=$(printf '%s\n' "$all" | uniq -d | grep 'spm-ha-svc' || true)
-    uniq_count=$(printf '%s\n' "$all" | grep -c 'spm-ha-svc' || true)
-    rm -rf "$tmpdir"
-    __SPM_HA_UNIQ_COUNT="$uniq_count"
-
+    all=$(printf '%s' "$all" | sed '/^$/d' | sort)
+    dup=$(printf '%s\n' "$all" | uniq -d)
     if [ -n "$dup" ]; then
         log_error "以下 service 同时出现在多个 Jaeger 副本（违反单写入者，指标会碎片化/重复）:"
         printf '%s\n' "$dup" | while read -r s; do [ -n "$s" ] && log_error "    - $s"; done
         return 1
     fi
-    if [ "$uniq_count" -eq "$count" ]; then
-        return 0
+    if [ "$replicas" -ne "$SPM_HA_REPLICAS" ] || [ "$read_ok" -ne "$replicas" ]; then
+        log_warn "预期 ${SPM_HA_REPLICAS} 个 Jaeger 副本，运行中 ${replicas} 个，读到指标 ${read_ok} 个"
+        return 2
     fi
+    expected=$(seq 0 $((count - 1)) | sed 's/^/spm-ha-svc-/' | sort)
+    [ "$all" = "$expected" ] && return 0
+    log_warn "本轮采集到的服务为 [${all//$'\n'/ }]"
     return 2
 }
 
@@ -169,7 +169,8 @@ _spm_ha_verify_single_writer() {
     local count="$1" attempt rc
     for attempt in $(seq 1 8); do
         log_info "校验单写入者（第 ${attempt} 次；目标 ${count} 个 service 各落唯一副本）"
-        _spm_ha_collect_once "$count"; rc=$?
+        rc=0
+        _spm_ha_collect_once "$count" || rc=$?
         if [ "$rc" -eq 0 ]; then
             log_success "单写入者验证通过：${count} 个 service 各自仅被一个 Jaeger 副本聚合，指标无碎片、无重复"
             return 0
@@ -178,16 +179,12 @@ _spm_ha_verify_single_writer() {
             log_error "单写入者验证失败：存在跨副本重复的 service"
             return 1
         fi
-        log_warn "已收集 ${__SPM_HA_UNIQ_COUNT:-0}/${count} 个 service（均无重复），等待 spanmetrics flush 后重试..."
-        sleep 10
+        if [ "$attempt" -lt 8 ]; then
+            log_warn "副本或服务指标不完整，等待 10 秒后重试"
+            sleep 10
+        fi
     done
-    # 超时仍不完整：只要无重复且已采到 >0，单写入者结论成立（部分 service 仅因 flush 未计入）
-    if [ "${__SPM_HA_UNIQ_COUNT:-0}" -gt 0 ]; then
-        log_warn "未在超时内集齐全部 ${count} 个 service，但已采集的 ${__SPM_HA_UNIQ_COUNT} 个均无跨副本重复"
-        log_success "单写入者验证通过（其余 service 因 flush 延迟未计入，不影响结论）"
-        return 0
-    fi
-    log_error "未能在任一 Jaeger 副本上采集到 spm-ha service 指标"
+    log_error "单写入者验证超时，未在同一轮从全部副本核对完整的 ${count} 个服务"
     return 1
 }
 
