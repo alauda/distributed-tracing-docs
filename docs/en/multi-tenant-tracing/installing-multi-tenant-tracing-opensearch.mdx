@@ -1,5 +1,9 @@
 ---
 weight: 10
+i18n:
+  additionalPrompts: |
+    Keep Alauda product names and the short names "Application Observability" and "Distributed Tracing" in English, including in headings and link text.
+    In Chinese, translate "applications" as 应用 and "agent" as 采集代理.
 ---
 
 # Installing Multi-Tenant Tracing with OpenSearch
@@ -271,7 +275,7 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
     The output should display the policy details, including the `hot` and `delete` states.
 
     :::note
-    OpenSearch rejects a `PUT` on a policy that already exists with a `version_conflict_engine_exception`. See [Updating an ISM Policy](../configuration/storage-backends/opensearch.mdx#updating-an-ism-policy) for how to change the retention of a running deployment.
+    If the policy already exists, OpenSearch rejects the `PUT` request above and returns `version_conflict_engine_exception`. See [Updating an ISM Policy](../configuration/storage-backends/opensearch.mdx#updating-an-ism-policy) for how to change the retention of a running deployment.
     :::
 
 6. [Initialize](../configuration/storage-backends/opensearch.mdx#index-rollover) index aliases and templates using the `jaeger-es-rollover` tool. This prepares OpenSearch for Jaeger data storage:
@@ -962,7 +966,7 @@ When the Collector relies on the source IP address, the namespace of a span is c
 
 - Applications and service mesh proxies must send trace data directly to the platform Collector. If trace data passes through another Collector or agent first, the spans are recorded in the namespace of that forwarder, unless the forwarder adds the Pod attributes of the sender, for example with its own `k8s_attributes` processor.
 - Do not inject a service mesh sidecar into the platform Collector Pod. A sidecar replaces the source IP address of incoming connections.
-- The path from the sender to the Collector must not apply source NAT, as a `NodePort` or `LoadBalancer` Service with `externalTrafficPolicy: Cluster` does.
+- Preserve the source IP address between the sender and the Collector. Avoid paths that apply source NAT, such as a `NodePort` or `LoadBalancer` Service with `externalTrafficPolicy: Cluster`.
 - Pods that use the host network send trace data from the IP address of the node, which the Collector cannot associate with a Pod.
 
 Spans that cannot be associated with a Pod have no namespace, and only platform administrators can view them in full.

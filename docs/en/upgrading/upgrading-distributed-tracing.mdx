@@ -1,5 +1,8 @@
 ---
 weight: 10
+i18n:
+  additionalPrompts: |
+    Keep Alauda product names and the short names "Application Observability" and "Distributed Tracing" in English, including in headings and link text.
 ---
 
 # Upgrading Distributed Tracing
@@ -8,7 +11,7 @@ Check the [upgrade path](./index.mdx#upgrade-path) before starting. Use the same
 
 ## Prepare for the upgrade \{#prepare}
 
-1. Schedule a maintenance window. The Application Observability Operator upgrade can roll **all** managed Collectors, including pinned Jaeger instances. Buffered spans may be lost. Back up the deployment source, Secrets, CRs and storage using your normal secure backup process. Keep the old packages, images and whitelist entries during the rollback window.
+1. Schedule a maintenance window. Upgrading the Application Observability Operator can restart **all** managed Collectors, including Jaeger instances with pinned image versions. Buffered spans may be lost. Back up the deployment source, Secrets, CRs and storage using your normal secure backup process. Keep the old packages, images and whitelist entries during the rollback window.
 2. On the target cluster, use Bash, `jq`, `curl` and `kubectl` as a cluster administrator. Adjust the v2.1 defaults below. Record both UIDs, the storage prefix, replicas, image references and any customizations. Generate traces through the forwarding Collector and save a trace ID, service name and time range. Check login and, if enabled, SPM.
 
    ```bash {name=upgrade-tracing:baseline}
@@ -22,7 +25,7 @@ Check the [upgrade path](./index.mdx#upgrade-path) before starting. Use the same
        indices:[.spec.config.extensions.jaeger_storage.backends[]? | .[] | .indices.index_prefix]}'
    ```
 
-3. Check clients against the [v3 query API](../about/release-notes/v2-2-0.mdx#upgrade-notes). Check all Collector configurations and deployment sources using <ExternalSiteLink name="opentelemetry" href="/upgrading/upgrading-opentelemetry.html#preparing-for-the-upgrade" children="Preparing for the Upgrade" />. Use `opentelemetry.io/v1beta1`. Check that `otel` follows the Operator default image. If you pinned the forwarding Collector, update the pin separately to the supported v2.2 image during the Operator upgrade. If automatic RBAC is enabled, add permissions for Roles and RoleBindings before upgrading. The v2.1 tracing defaults do not enable automatic RBAC.
+3. Check clients against the [v3 query API](../about/release-notes/v2-2-0.mdx#upgrade-notes). Check all Collector configurations and deployment sources using <ExternalSiteLink name="opentelemetry" href="/upgrading/upgrading-opentelemetry.html#preparing-for-the-upgrade" children="Preparing for the Upgrade" />. Use `opentelemetry.io/v1beta1`. Check that `otel` follows the Operator default image. If you pinned the forwarding Collector, update the pin separately to the supported v2.2 image during the Operator upgrade. If automatic RBAC is enabled, grant the Operator permission to manage `Role` and `RoleBinding` resources before upgrading. The v2.1 tracing defaults do not enable automatic RBAC.
 4. Review custom Jaeger configurations. Remove `sniffing.use_https`, `disable_health_check`, `health_check_timeout_startup`, `send_get_body_as` and `bulk_processing.max_actions`. Move top-level `tags_as_fields` to `indices.spans.tags_as_fields`. Use full authenticator IDs such as `basicauth/monitoring`. Verify mounted file permissions and test with `jaeger validate --config=file:/path/to/config.yaml` using the target binary. Apply incompatible changes with the new image in one update. The examples below target the unmodified v2.1 installation, with or without SPM.
 
    Check the live Jaeger storage configuration for the removed keys and the old field location. The default v2.1 example prints an empty array. Review any reported paths before continuing.
@@ -107,7 +110,7 @@ Update Jaeger and the named OAuth2 Proxy sidecar together. This patch preserves 
 )
 ```
 
-For scheduled maintenance jobs, update the image references in the job definitions from `jaeger-es-rollover-image` and `jaeger-es-index-cleaner-image` as applicable. Keep existing ILM or ISM management. For shared OpenSearch clusters, follow the [legacy template checks](./opensearch-storage-checks.mdx#shared-opensearch) before retiring the old plugin.
+For each scheduled maintenance job, read the image reference from the corresponding key in the new `distributed-tracing-manifest` ConfigMap (`jaeger-es-rollover-image` or `jaeger-es-index-cleaner-image`). Use that image reference in the job definition. Keep existing ILM or ISM management. For shared OpenSearch clusters, follow the [legacy template checks](./opensearch-storage-checks.mdx#shared-opensearch) before retiring the old plugin.
 
 ## Verify and retire the old plugin \{#verify}
 

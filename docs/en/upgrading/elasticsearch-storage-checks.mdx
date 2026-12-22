@@ -34,7 +34,7 @@ Use the original `ES_ENDPOINT`, `ES_USER`, `ES_PASS` and `JAEGER_ES_INDEX_PREFIX
 
 Verify that each write alias has exactly one write index and that the read aliases still include the expected historical indices. Confirm that ILM manages the active span index without errors. The v2.1 installation already sets `create_mappings: false` and `rotation.auto_rollover`. Preserve both. Do not recreate the policy, bootstrap indices or aliases.
 
-Elasticsearch 8.x uses composable templates. The change to legacy OpenSearch template patterns does not affect these templates.
+Elasticsearch 8.x uses composable templates. Changes to the index patterns in legacy OpenSearch templates do not affect Elasticsearch templates.
 
 Check any custom prefix ending in a hyphen against the actual index and alias names before running maintenance tools.
 

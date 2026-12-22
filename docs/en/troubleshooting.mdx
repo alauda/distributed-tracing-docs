@@ -1,5 +1,8 @@
 ---
 weight: 170
+i18n:
+  additionalPrompts: |
+    In Chinese, translate "host agent" as 主机代理.
 ---
 
 # Troubleshooting
@@ -18,11 +21,11 @@ If you are using OpenTelemetry SDKs, they should default to `parentbased_always_
 
 #### Using debug Exporter
 
-OpenTelemetry SDKs can be configured with a debug exporter that prints recorded spans to the console log. Enabling it allows you to verify if the spans are actually being recorded.
+Enable the debug exporter in your OpenTelemetry SDK. Check the console log for the spans that the SDK records.
 
 ## Bypass intermediate collectors
 
-If your applications are not sending data directly to Jaeger but to intermediate layers, for example an OpenTelemetry Collector running as a host agent, try configuring the SDK to send data directly to Jaeger to narrow down the problem space.
+If your application sends spans through an intermediary such as an OpenTelemetry Collector running as a host agent, temporarily configure the SDK to send spans directly to Jaeger. This helps isolate problems in the intermediary.
 
 ## Network connectivity
 
