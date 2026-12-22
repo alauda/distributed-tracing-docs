@@ -209,9 +209,9 @@ spec:
         trace_statements:
           - context: resource
             conditions:
-              - attributes["k8s.namespace.name"] != nil
+              - resource.attributes["k8s.namespace.name"] != nil
             statements:
-              - set(attributes["service.name"], Concat([attributes["service.name"], attributes["k8s.namespace.name"]], ".")) where not HasSuffix(attributes["service.name"], Concat([".", attributes["k8s.namespace.name"]], "")) and not IsMatch(attributes["service.name"], "^[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.svc\\.cluster\\.local$")
+              - set(resource.attributes["service.name"], Concat([resource.attributes["service.name"], resource.attributes["k8s.namespace.name"]], ".")) where not HasSuffix(resource.attributes["service.name"], Concat([".", resource.attributes["k8s.namespace.name"]], "")) and not IsMatch(resource.attributes["service.name"], "^[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.svc\\.cluster\\.local$")
     service:
       pipelines:
         traces:
