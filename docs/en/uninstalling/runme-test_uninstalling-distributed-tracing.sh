@@ -102,7 +102,7 @@ test_uninstalling_distributed_tracing() {
             log_error "OTEL_REPO_ROOT 未注入，无法定位 opentelemetry-docs 删除 CRDs"
             return 1
         fi
-        _in_otel_repo runme run uninstall-otel:delete-crds || {
+        _in_otel_repo retry_command "runme run uninstall-otel:delete-crds" 3 5 || {
             log_error "删除 OpenTelemetry CRDs 失败"
             return 1
         }
