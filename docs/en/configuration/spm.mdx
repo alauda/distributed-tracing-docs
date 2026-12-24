@@ -1,8 +1,5 @@
 ---
 weight: 10
-i18n:
-  additionalPrompts: |
-    In Chinese, translate "replica" and "replicas" as 副本.
 ---
 
 # Service Performance Monitoring (SPM)
@@ -27,7 +24,7 @@ The SpanMetrics Connector receives spans and generates metrics exported to a Pro
 - An external Metrics Store that supports PromQL queries.
 - A configuration in the `jaeger_query` extension to reference the external metrics store.
 
-Because the connector aggregates spans into in-memory series, each `(service, operation)` time series must be produced by a **single writer**. With one collector replica this holds automatically. To scale out, spans must be load-balanced **by `service`** so that every service is aggregated on exactly one instance; otherwise the RED metrics are double-counted and become inaccurate. See [Configuration](#configuration) for the resulting two-tier setup.
+Because the connector aggregates spans into in-memory series, each `(service, operation)` time series must be produced by a **single writer**. A single Jaeger Pod running the connector meets this requirement automatically. To scale out, spans must be load-balanced **by `service`** so that every service is aggregated on exactly one instance; otherwise the RED metrics are double-counted and become inaccurate. See [Configuration](#configuration) for the resulting two-tier setup.
 
 ![](./assets/spm-promql.png)
 
@@ -60,7 +57,7 @@ Max: 324 * num_operations
 
 ## Configuration \{#configuration}
 
-SPM runs in two tiers so that the stateful SpanMetrics Connector always sees each service from a single writer, which keeps the RED metrics accurate even when both tiers run with multiple replicas.
+SPM uses two tiers. The front-end OpenTelemetry Collectors route all spans from the same service to one Jaeger Pod. The SpanMetrics Connector in that Pod aggregates the spans for the service. This keeps RED metrics accurate even when both tiers run multiple Pods.
 
 **Front OpenTelemetry Collector** — load-balance spans to the backend by `service`:
 

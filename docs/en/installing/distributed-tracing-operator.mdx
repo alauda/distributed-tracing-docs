@@ -3,12 +3,12 @@ weight: 5
 i18n:
   additionalPrompts: |
     Keep Alauda product names and the short names "Application Observability" and "Distributed Tracing" in English, including in headings and link text.
-    For the Chinese web console path, use Administrator > 应用市场管理 > OperatorHub.
+    In Chinese, translate the menu label **Marketplace** as **应用市场管理**. Keep **Administrator** and **OperatorHub** in English.
 ---
 
 # Installing the Distributed Tracing Operator
 
-Install `distributed-tracing-operator` once per target cluster. Its static OLM bundle provides a versioned image manifest and the `tracing.alauda.io:traces-viewer` ClusterRole. There is no controller Pod or Tracing CR. You create and maintain the Jaeger and forwarding Collector `OpenTelemetryCollector` resources. The separately installed Application Observability Operator manages their workloads.
+Install `distributed-tracing-operator` once per target cluster. Its static OLM bundle provides a versioned image manifest and the `tracing.alauda.io:traces-viewer` ClusterRole. There is no controller Pod or Tracing CR. You create and maintain the Jaeger and forwarding Collector `OpenTelemetryCollector` resources. The separately installed Application Observability Operator (OpenTelemetry Operator) manages both workloads.
 
 ## Before you begin \{#before-you-begin}
 
@@ -33,7 +33,7 @@ For a first installation the first three commands must return no objects. Stop o
 
 Choose **one** method.
 
-- **Web console** — In **Administrator** > **Marketplace** > **OperatorHub**, select the target cluster and **Alauda Container Platform Distributed Tracing**. Select all namespaces, the installation namespace `distributed-tracing-operator`, channel `stable` and manual approval.
+- **Web console** — In **Administrator**, select **Marketplace** > **OperatorHub**. Select the target cluster and **Alauda Container Platform Distributed Tracing**. Select all namespaces, the installation namespace `distributed-tracing-operator`, channel `stable` and manual approval.
 - **CLI** — Create the dedicated namespace if it is absent, then submit the subscription.
 
   ```bash {name=tracing-operator:subscribe}
@@ -105,6 +105,6 @@ Wait until the installed CSV reaches `Succeeded`. Check the manifest against tha
 )
 ```
 
-Use the full source references from the ConfigMap. ACP applies its `ImageWhiteList` when it creates Pods. Verify the actual image and `imageID` on the Pods after deployment. The forwarding Collector uses the Application Observability Operator's default image.
+Use the full source references from the ConfigMap. ACP applies its `ImageWhiteList` when it creates Pods. Verify the actual image and `imageID` on the Pods after deployment. The OpenTelemetry Operator provides the default image for the forwarding Collector.
 
 Return to your installation or upgrade procedure. Approving a later Tracing bundle updates the manifest and role. Update your deployment source and explicitly roll out any new images to existing instances.

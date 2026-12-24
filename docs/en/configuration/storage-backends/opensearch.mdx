@@ -1,5 +1,9 @@
 ---
 weight: 10
+i18n:
+  additionalPrompts: |
+    Keep the product names "Alauda Container Platform Distributed Tracing" and "Distributed Tracing Operator" in English, including in link text.
+    In Chinese, translate "replicas" as 副本.
 ---
 
 # OpenSearch
@@ -112,7 +116,7 @@ Jaeger never creates a lifecycle policy. `jaeger-es-rollover init` only verifies
 
     `ADAPTIVE_SAMPLING=true` additionally creates the `sampling` aliases. Set it whenever the Jaeger configuration declares a rotation strategy for the `sampling` index type, otherwise writes to that index fail because its write alias does not exist.
 
-3. Deploy Jaeger with `create_mappings: false` and the `auto_rollover` rotation strategy on each index type:
+3. Before deploying Jaeger, set `create_mappings: false` once in the OpenSearch backend configuration, at the same level as `indices`. Under `indices`, set `rotation.auto_rollover` for each index type as shown below.
 
     ```yaml
     create_mappings: false

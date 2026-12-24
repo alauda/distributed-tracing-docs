@@ -167,7 +167,7 @@ Apply the following change to your GitOps source or run the commands below. The 
 
 The Operator may update the Collector status after restarting. If `kubectl` reports a `Conflict`, wait for reconciliation and review the current `otel` spec. If the original processor list is unchanged, rerun the entire block to read a fresh `resourceVersion`.
 
-For a cluster domain other than `cluster.local`, adjust the escaped domain in the expression. The transform skips spans without a namespace, names already ending in the namespace and fully qualified Kubernetes Service names.
+For a cluster domain other than `cluster.local`, adjust the escaped domain in the expression. The transform leaves `service.name` unchanged if `k8s.namespace.name` is missing, if the service name already ends in `.<namespace>`, or if the service name is a fully qualified Kubernetes Service host name.
 
 ```bash {name=upgrade-tracing:enable-namespace-suffixes}
 (
@@ -247,4 +247,4 @@ Send new spans from an application Pod directly to `otel-collector` or [generate
 
 ## Recovery \{#recovery}
 
-On failure, pause rollout and retain both delivery mechanisms. Restore the saved Jaeger configuration, proxy and image together, then restore the forwarding Collector configuration and verify ingestion and historical reads. Do not roll Jaeger back below 2.20.0. Treat an Application Observability rollback as a separate cluster-wide operation. Check CRD and Collector compatibility with support before changing that Operator. Never delete indices, Secrets or CRs to roll back this upgrade.
+On failure, pause rollout and retain both delivery mechanisms. Restore the saved Jaeger configuration, proxy and image together, then restore the forwarding Collector configuration and verify ingestion and historical reads. Do not roll Jaeger back below 2.20.0. Rolling back the `Application Observability` Operator affects the entire cluster. Plan this rollback separately and check CRD and Collector compatibility with support before changing the Operator. Never delete indices, Secrets or CRs to roll back this upgrade.
