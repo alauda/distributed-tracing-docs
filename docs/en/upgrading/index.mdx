@@ -16,6 +16,6 @@ This procedure starts with a **fresh installation made with the v2.1 guide** on 
 | v2.1 | Cluster plugin | 2.20.0 | 0.157.0 | 0.158.0 |
 | v2.2 | Operator bundle | 2.23.0 | 0.165.0 | 0.165.0 |
 
-Multi-tenant tracing is a v2.2 Technology Preview for new installations only. The upgrade preserves OAuth2 Proxy and the existing authentication settings. The [final step](./upgrading-distributed-tracing.mdx#namespace-suffixes) adds namespace suffixes to new traces with Kubernetes metadata. Historical service names stay unchanged.
+Multi-tenant tracing is a v2.2 Technology Preview for new installations only. The upgrade preserves OAuth2 Proxy and the existing authentication settings. The [final step](./upgrading-distributed-tracing.mdx#namespace-suffixes) appends the Kubernetes namespace to the service name in new traces when the namespace is available. Historical service names stay unchanged.
 
 Continue with [Upgrading Distributed Tracing](./upgrading-distributed-tracing.mdx#prepare).

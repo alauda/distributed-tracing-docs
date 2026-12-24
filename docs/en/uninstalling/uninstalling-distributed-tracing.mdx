@@ -2,7 +2,7 @@
 weight: 10
 i18n:
   additionalPrompts: |
-    Keep Alauda product names and the short names "Application Observability" and "Distributed Tracing" in English, including in headings and link text.
+    Keep "Alauda Container Platform Application Observability" and "Alauda Container Platform Distributed Tracing" in English in both the web console and CLI instructions, including headings and links.
     For the Chinese web console path, use Administrator > 应用市场管理 > OperatorHub.
 ---
 
@@ -174,10 +174,10 @@ clusterrole.rbac.authorization.k8s.io "generate-processors-rbac" deleted
 Delete the `otel` Collector **before** you remove these permissions. Without them, the Operator cannot delete the ClusterRole and ClusterRoleBinding it created for the Collector, and those resources are left behind in the cluster.
 :::
 
-### (Optional) Uninstall the Alauda Container Platform Application Observability Operator
+### (Optional) Uninstall the `Alauda Container Platform Application Observability` Operator
 
 :::warning
-The Alauda Container Platform Application Observability Operator is installed cluster-wide and may be used by other components such as OpenTelemetry Collector instances in other namespaces. Before uninstalling the Operator, verify that no other `OpenTelemetryCollector` or `Instrumentation` resources depend on it.
+This Operator is installed cluster-wide and may be used by other components such as OpenTelemetry Collector instances in other namespaces. Before uninstalling the Operator, verify that no other `OpenTelemetryCollector` or `Instrumentation` resources depend on it.
 :::
 
 If the Operator is no longer needed, delete the `opentelemetry-operator2` subscription:
@@ -192,9 +192,9 @@ kubectl delete subscription opentelemetry-operator2 -n opentelemetry-operator2
 subscription.operators.coreos.com "opentelemetry-operator2" deleted
 ```
 
-For more details, see <ExternalSiteLink name="opentelemetry" href="/uninstalling/uninstalling-opentelemetry.html" children="Uninstalling Alauda Container Platform Application Observability" />.
+For more details, see <ExternalSiteLink name="opentelemetry" href="/uninstalling/uninstalling-opentelemetry.html" children="the OpenTelemetry Operator uninstallation guide" />.
 
-### (Optional) Uninstall the Alauda Container Platform Distributed Tracing Operator
+### (Optional) Uninstall the `Alauda Container Platform Distributed Tracing` Operator
 
 :::warning
 First confirm that no other instance, gateway, deployment script or GitOps process uses this subscription. Uninstalling removes the image manifest and the aggregated trace query role. It does not remove the storage indices or revoke independent grants. Check the aggregated permissions afterwards. Leave image whitelist management to ACP.
