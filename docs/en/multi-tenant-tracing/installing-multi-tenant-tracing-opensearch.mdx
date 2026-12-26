@@ -633,13 +633,6 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
           env:
             - name: GOMEMLIMIT # [!code callout]
               value: 400MiB
-          ports:
-            - name: gateway
-              containerPort: 4180
-              protocol: TCP
-            - name: gateway-ops
-              containerPort: 8081
-              protocol: TCP
           readinessProbe: # [!code callout]
             httpGet:
               path: /readyz
