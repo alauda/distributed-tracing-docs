@@ -19,6 +19,10 @@ $ yarn install
 - `yarn build`: Build production environment code, static files will be generated in the `dist` directory after build completion
 - `yarn serve`: Preview the built static files locally
 
+## 插件版本更新
+
+仅构建号变化时无需更新文档。安装步骤按 `stable` 频道核对完整 CSV，镜像引用从已安装的 `distributed-tracing-manifest` 获取。文档中的构建号示例统一用 `-r0`。
+
 ## Jaeger 版本更新
 
 当 Jaeger 发布新版本时，可以使用 `hack/update-jaeger-version.sh` 更新相关 MDX 文档中的版本号。
