@@ -38,3 +38,38 @@ for scenario in partial duplicate wrong_id unreadable missing_pod; do
     fi
 done
 echo "SPM 多副本单写入者校验通过"
+
+# 模拟扩容时两个前置 OTel 看到不同数量的后端。
+kubectl() {
+    case "$*" in
+        *'get pod -l app.kubernetes.io/name=otel-collector'*)
+            if [ "$scenario" = missing_pod ]; then echo otel1; else echo 'otel1 otel2'; fi
+            ;;
+        *'/otel1:8888/proxy/metrics') echo 'otelcol_loadbalancer_num_backends{resolver="dns"} 2' ;;
+        *'/otel2:8888/proxy/metrics')
+            case "$scenario" in
+                unreadable) return 1 ;;
+                missing_metric) echo 'otelcol_loadbalancer_num_resolutions{resolver="dns"} 2'; return 0 ;;
+                delayed)
+                    if [ "$retried" = false ]; then
+                        echo 'otelcol_loadbalancer_num_backends{resolver="dns"} 1'
+                        return 0
+                    fi
+                    ;;
+            esac
+            echo 'otelcol_loadbalancer_num_backends{resolver="dns"} 2'
+            ;;
+        *) return 1 ;;
+    esac
+}
+scenario=delayed
+retried=false
+_spm_ha_wait_backends 2
+[ "$retried" = true ]
+for scenario in missing_pod missing_metric unreadable; do
+    if _spm_ha_wait_backends 2; then
+        echo "后端未就绪时不应通过 $scenario" >&2
+        exit 1
+    fi
+done
+echo "SPM 扩容后端发现校验通过"

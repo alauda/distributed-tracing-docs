@@ -63,6 +63,33 @@ _spm_ha_scale() {
     return 0
 }
 
+# Deployment 就绪时，各 OTel 的 DNS 解析结果可能还停留在扩容前。
+# 等每个副本都发现全部 Jaeger 后端再发流量，避免同一服务在采样期间重新分片。
+_spm_ha_backends_ready() {
+    local expected="$1" pods pod metrics count seen=0
+    pods=$(kubectl -n "$JAEGER_NS" get pod -l app.kubernetes.io/name=otel-collector \
+        --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}') || return 1
+    for pod in $pods; do
+        metrics=$(kubectl get --request-timeout=10s \
+            --raw "/api/v1/namespaces/${JAEGER_NS}/pods/${pod}:8888/proxy/metrics") || return 1
+        count=$(awk '/^(otelcol_)?loadbalancer_num_backends\{.*resolver="dns"/ {print $2}' <<< "$metrics")
+        log_info "OTel ${pod} 发现的 Jaeger 后端数: ${count:-未知}/${expected}"
+        [ "$count" = "$expected" ] || return 1
+        seen=$((seen + 1))
+    done
+    [ "$seen" -eq "$expected" ]
+}
+
+_spm_ha_wait_backends() {
+    local attempt
+    for attempt in $(seq 1 24); do
+        _spm_ha_backends_ready "$1" && return 0
+        if [ "$attempt" -lt 24 ]; then sleep 5; fi
+    done
+    log_error "等待 $1 个 OTel 副本各自发现 $1 个 Jaeger 后端超时"
+    return 1
+}
+
 # 部署 count 个不同 service 的 telemetrygen，统一发往前置 otel，并等待发送完成
 _spm_ha_deploy_telemetrygen() {
     local count="$1" image i
@@ -203,6 +230,7 @@ _spm_ha_run() {
         log_info "otel 含 transform/service-ns，Jaeger 中的 service 名为 spm-ha-svc-N.${JAEGER_NS}"
     fi
     _spm_ha_scale "$SPM_HA_REPLICAS" || { log_error "扩容失败"; return 1; }
+    _spm_ha_wait_backends "$SPM_HA_REPLICAS" || return 1
     _spm_ha_deploy_telemetrygen "$SPM_HA_SVC_COUNT" || return 1
     _spm_ha_verify_single_writer "$SPM_HA_SVC_COUNT" || return 1
 
