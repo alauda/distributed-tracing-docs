@@ -27,7 +27,7 @@ kubectl -n cpaas-system get packagemanifest distributed-tracing-operator \
   -o jsonpath='{range .status.channels[*]}{.name}{"\t"}{.currentCSV}{"\n"}{end}'
 ```
 
-For a first installation the first three commands must return no objects. Stop on errors or ownership conflicts. If the correct subscription already exists, skip creation and check its [installed version](#verify). Confirm that `stable` offers v2.2.
+For a first installation the first three commands must return no objects. Stop on errors or ownership conflicts. If the correct subscription already exists, skip creation and check its [installed version](#verify). Confirm that `stable` offers v2.2. Record the full ClusterServiceVersion (CSV) name from the `stable` row, including the build suffix.
 
 ## Subscribe \{#subscribe}
 
@@ -74,7 +74,7 @@ esac
 jq -e 'select(.kind=="ClusterRole" and .metadata.name=="tracing.alauda.io:traces-viewer") | .metadata.labels' <<<"$role"
 ```
 
-Check that the plan installs only the expected ClusterServiceVersion (CSV), ConfigMap and ClusterRole. The role labels `olm.owner`, `olm.owner.kind` and `olm.owner.namespace` must identify the full CSV name, `ClusterServiceVersion` and `distributed-tracing-operator`. Approve that plan in the console or in the same shell.
+Check that the plan installs only the CSV, ConfigMap and ClusterRole. The CSV name must exactly match the one you recorded for `stable`. If it differs, check the channel again before approving the plan. The role labels `olm.owner`, `olm.owner.kind` and `olm.owner.namespace` must identify the full CSV name, `ClusterServiceVersion` and `distributed-tracing-operator`. Approve that plan in the console or in the same shell.
 
 ```bash {name=tracing-operator:approve}
 kubectl -n distributed-tracing-operator patch installplan "${plan:?Inspect the plan first}" \
@@ -105,6 +105,6 @@ Wait until the installed CSV reaches `Succeeded`. Check the manifest against tha
 )
 ```
 
-Use the full source references from the ConfigMap. ACP applies its `ImageWhiteList` when it creates Pods. Verify the actual image and `imageID` on the Pods after deployment. The OpenTelemetry Operator provides the default image for the forwarding Collector.
+Use the full image references from the ConfigMap. Each component can have its own build suffix. ACP applies its `ImageWhiteList` when it creates Pods. Verify the actual image and `imageID` on the Pods after deployment. The OpenTelemetry Operator provides the default image for the forwarding Collector.
 
 Return to your installation or upgrade procedure. Approving a later Tracing bundle updates the manifest and role. Update your deployment source and explicitly roll out any new images to existing instances.
