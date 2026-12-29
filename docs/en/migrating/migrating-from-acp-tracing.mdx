@@ -1,5 +1,9 @@
 ---
 weight: 10
+i18n:
+  additionalPrompts: |
+    Keep "Alauda Container Platform Application Observability" and "Alauda Container Platform Distributed Tracing" in English, including headings, tables and link text.
+    In Chinese, use 已插桩的应用 for instrumented applications and 滚动重启 for a rollout that reinjects the Java Agent.
 ---
 
 # Migrating from Alauda Container Platform Tracing
@@ -65,7 +69,7 @@ The legacy Jaeger query path remains available throughout the migration, so prev
 
 ### Trace data continuity strategy \{#trace-data-continuity-strategy}
 
-By following the <ExternalSiteLink name="opentelemetry" href="/migrating/migrating-to-v2.html#recreate-the-opentelemetrycollector-resources" children="Recreate the OpenTelemetryCollector resources" /> guidance during the OpenTelemetry v2 migration, the v2 OpenTelemetry Collector is deployed in the same namespace and with the same Service name (`otel-collector` in `cpaas-system`) as the legacy Collector. Applications that export OTLP to `otel-collector.cpaas-system` keep working without any configuration change.
+By following the <ExternalSiteLink name="opentelemetry" href="/migrating/migrating-to-v2.html#recreate-the-opentelemetrycollector-resources" children="Recreate the OpenTelemetryCollector resources" /> guidance during the OpenTelemetry v2 migration, the v2 OpenTelemetry Collector is deployed in the same namespace and with the same Service name (`otel-collector` in `cpaas-system`) as the legacy Collector. Applications can keep the same Service address. Match the port to the OTLP protocol used by each client.
 
 Trace data is neither copied nor reindexed. The legacy date-stamped indices stay where they are and are attached to the read aliases of the new Jaeger in [Attach the legacy indices to the new read aliases](#attach-the-legacy-indices). Jaeger v2 resolves every read through those aliases, so after the attachment:
 
@@ -114,7 +118,9 @@ Capture the current state of the legacy Jaeger so that you understand the migrat
     kubectl get jaeger -A
     ```
 
-2. Record the legacy Elasticsearch endpoint, credentials, and index prefix referenced by the legacy `Jaeger` resource. They will also be reused by the new Jaeger v2 instance.
+2. Record the legacy Elasticsearch endpoint, credentials, and index prefix referenced by the legacy `Jaeger` resource. Reuse the Elasticsearch endpoint and credentials for Jaeger v2. Save the old prefix as `LEGACY_ES_INDEX_PREFIX` for access to historical traces and for cleanup. The new Jaeger v2 instance must use a different index prefix.
+
+3. Record the retention period of the legacy index cleaner in days (`esIndexCleaner.numberOfDays`, default `7`).
 
 ### Back up the legacy Jaeger resources \{#back-up-the-legacy-resources}
 
@@ -297,10 +303,10 @@ spec:
 kubectl rollout status deployment/otel-collector -n cpaas-system --timeout=180s
 ```
 
-:::note The OTLP gRPC exporter is named `otlp_grpc`
-The exporter type name is `otlp_grpc`, not `otlp`. The former name still works as a deprecated alias, but the Collector logs a deprecation warning at startup for each affected component instance, and upstream intends to remove the alias in a future release. This migration is a convenient point to adopt the current name, since the inherited exporter is replaced anyway.
+:::note OTLP gRPC exporter
+Use `otlp_grpc` as the exporter type for the new `otlp_grpc/jaeger-v2` exporter. The Collector still accepts the deprecated alias `otlp` and logs a warning at startup for each instance that uses `otlp`. The upstream project plans to remove `otlp` in a future release.
 
-The rename applies to newly created exporters. Keep `otlp: null` as it is: it removes the exporter that already exists on the Collector under that name.
+Keep `otlp: null` in the example patch to remove the inherited exporter named `otlp`.
 :::
 
 :::warning
@@ -310,7 +316,7 @@ If the inherited legacy-Jaeger exporter on your Collector is not named `otlp` (f
 :::
 
 :::danger Keep exactly one Jaeger exporter in the trace pipeline
-The patch above *replaces* the legacy exporter; it does not add a second one. Do not leave both in the pipeline. With the legacy indices attached to the read aliases, a span written to both backends is indexed in both index families and the new Jaeger returns it twice — a five-span trace renders as ten. See [Trace data continuity strategy](#trace-data-continuity-strategy).
+The patch above *replaces* the legacy exporter; it does not add a second one. Do not leave both in the pipeline. With the legacy indices attached to the read aliases, a span written to both backends is indexed in both index families and the new Jaeger returns it twice — a single trace with five spans appears in the UI as one trace with ten spans. See [Trace data continuity strategy](#trace-data-continuity-strategy).
 :::
 
 Trace ingestion is restored at this point. New traces are written to the new Jaeger v2 backend and become searchable in the new Jaeger UI.
@@ -430,7 +436,7 @@ Run this step after the cutover, once the legacy Jaeger has stopped creating new
 
 **Procedure**
 
-1. Create the policy. Set `min_age` to the retention the legacy cleaner applied — the `esIndexCleaner.numberOfDays` value recorded in [Inventory the legacy Jaeger deployment](#inventory-the-legacy-jaeger-deployment), `7` by default:
+1. Set `LEGACY_RETENTION_DAYS` to the number of days recorded in [Inventory the legacy Jaeger deployment](#inventory-the-legacy-jaeger-deployment). The command appends the day unit `d` to set `min_age`. For example, `7` gives `7d`.
 
     ```bash {name=migrate-acp-tracing:create-legacy-ilm-policy}
     export LEGACY_RETENTION_DAYS="7"
@@ -554,7 +560,7 @@ For rollback of the OpenTelemetry v1 → v2 stage, see <ExternalSiteLink name="o
 | After [Deploy the new Jaeger v2 instance](#deploy-the-new-jaeger-v2-instance) but before [Switch the v2 OpenTelemetry Collector to the new Jaeger](#switch-the-v2-opentelemetry-collector-to-the-new-jaeger) | Detach the legacy indices from the read aliases (see below) if they were already attached, then delete the new Jaeger instance (`kubectl -n jaeger-system delete opentelemetrycollector jaeger`). The legacy Jaeger and its indices are untouched. |
 | The attachment itself causes problems — queries are slow or return unexpected results | Detach the legacy indices from the read aliases (see below). No trace data is affected: the new Jaeger goes back to serving only post-cutover traces, and the legacy Jaeger UI still serves the rest. |
 | New Jaeger has problems during the validation period | Patch the v2 Collector to point its trace pipeline back at the legacy Jaeger collector — replace `otlp_grpc/jaeger-v2` with an exporter targeting `dns:///jaeger-prod-collector-headless.cpaas-system:4317`. The legacy Jaeger receives traces again immediately. Never run both exporters at once; see [Trace data continuity strategy](#trace-data-continuity-strategy). |
-| After the validation period — full rollback to the legacy stack | First, point the v2 Collector trace pipeline back at the legacy Jaeger and detach the legacy indices. Then follow <ExternalSiteLink name="opentelemetry" href="/migrating/migrating-to-v2.html#rollback" children="Rollback" /> in the OpenTelemetry v2 migration guide and roll out the application Pods again so that the legacy Java agent is re-injected. The new Jaeger v2 instance and the OpenTelemetry v2 Operator must be uninstalled before the legacy Operator is reinstalled. |
+| After the validation period — full rollback to the legacy stack | First, point the v2 Collector trace pipeline back at the legacy Jaeger and detach the legacy indices. Then follow <ExternalSiteLink name="opentelemetry" href="/migrating/migrating-to-v2.html#rollback" children="Rollback" /> in the OpenTelemetry v2 migration guide and perform a rolling restart of the affected workloads to inject the legacy `Java Agent` again. The new Jaeger v2 instance and the OpenTelemetry v2 Operator must be uninstalled before the legacy Operator is reinstalled. |
 
 To detach the legacy indices, reverse the alias action from [Attach the legacy indices to the new read aliases](#attach-the-legacy-indices):
 
@@ -581,13 +587,13 @@ curl -k -sS -u "${ES_USER}:${ES_PASS}" -X PUT \
 
 **Do applications need to update their OTLP endpoints?**
 
-No. By following the <ExternalSiteLink name="opentelemetry" href="/migrating/migrating-to-v2.html#recreate-the-opentelemetrycollector-resources" children="Recreate the OpenTelemetryCollector resources" /> guidance in the OpenTelemetry v2 migration guide, the v2 OpenTelemetry Collector is deployed in the same namespace (`cpaas-system`), with the same Service name (`otel-collector`) and the same ports (`4317`/`4318`). Workloads that exported to `otel-collector.cpaas-system:4317` keep working without any change.
+The Service address stays the same. By following the <ExternalSiteLink name="opentelemetry" href="/migrating/migrating-to-v2.html#recreate-the-opentelemetrycollector-resources" children="Recreate the OpenTelemetryCollector resources" /> guidance in the OpenTelemetry v2 migration guide, the v2 OpenTelemetry Collector is deployed in the same namespace (`cpaas-system`), with the same Service name (`otel-collector`) and the same ports (`4317`/`4318`). Clients that continue to use OTLP gRPC can keep `otel-collector.cpaas-system:4317`. The `Java Agent` 2.x defaults to `http/protobuf`, which uses port `4318`. To keep port `4317` with that agent, set `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`.
 
 **Will the new Jaeger UI show traces from before the cutover?**
 
 Yes, once [Attach the legacy indices to the new read aliases](#attach-the-legacy-indices) has been performed. The legacy indices are added to the read aliases of the new index family, so the new Jaeger UI serves pre-cutover and post-cutover traces together, until the legacy indices reach their retention. Nothing is copied or reindexed, and the legacy indices remain read-only.
 
-If you skip that step, the behavior is the pre-2.1 one: pre-cutover traces stay reachable only through the legacy Jaeger UI, and are lost when the legacy stack is removed.
+If you skip that step, the behavior is the pre-2.1 one: pre-cutover traces stay reachable only through the legacy Jaeger UI, and become inaccessible through that UI when you remove the legacy stack. Removing the legacy Jaeger instance leaves the Elasticsearch indices intact until they expire or you delete them.
 
 **Do I need to reindex the legacy data, or convert it to the Jaeger v2 format?**
 
