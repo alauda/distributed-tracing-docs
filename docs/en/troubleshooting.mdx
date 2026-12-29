@@ -35,29 +35,37 @@ If your Jaeger backend is still not able to receive spans (see the following sec
 - Using `localhost` as the host name for server endpoints. `localhost` is fine when running on bare metal, but in a container it is recommended to listen on `0.0.0.0` instead.
 - Not making Jaeger's host name visible from the application's network namespace. For example, if you run both your application and Jaeger backend in separate containers managed by containerd, they either need to be in the same network namespace, or the application's container needs to be connected to the same network as the Jaeger backend using `nerdctl network connect`.
 
-## Increase the logs verbosity
+## Increase log verbosity
 
-Jaeger provides useful debugging information when the log level is set to `debug`.
+In the existing Jaeger `OpenTelemetryCollector` resource, set `spec.config.service.telemetry.logs.level` to `debug`. Record the previous level first and restore it after troubleshooting. Changing the configuration can restart the Pod. The following fragment shows only the fields to edit. Keep the existing pipelines and extensions.
 
 ```yaml
-apiVersion: opentelemetry.io/v1beta1
-kind: OpenTelemetryCollector
 spec:
-  service:
-    telemetry:
-      logs:
-        level: debug
+  config:
+    service:
+      telemetry:
+        logs:
+          level: debug
 ```
 
 ## Check the /metrics endpoint
 
-For the cases where it's not possible or desirable to increase the logging verbosity, the `/metrics` endpoint can be used to check how trace data is being received and processed by Jaeger. See [Configuring the Jaeger Metrics](./configuration/jaeger-metrics.mdx) for more details on configuring metrics production. Here's a sample `curl` call to obtain the metrics:
+If you prefer to keep the current log level, use the monitoring Service to check whether Jaeger is receiving and exporting spans. See [Configuring the Jaeger Metrics](./configuration/jaeger-metrics.mdx#jaeger-metrics).
+
+For an instance named `jaeger` in `jaeger-system`, check that the monitoring Service exposes port `8888`, then forward it to your workstation. Adjust the namespace and instance name for your deployment.
 
 ```bash
-curl -s http://jaeger-collector:8888/metrics
+kubectl -n jaeger-system get service jaeger-collector-monitoring
+kubectl -n jaeger-system port-forward service/jaeger-collector-monitoring 8888:8888
 ```
 
-If Jaeger is able to receive traces, the counter `otelcol_receiver_accepted_spans` should be going up. If it is able to successfully write traces into storage, the counter `otelcol_exporter_sent_spans` should also be going up at the same rate.
+In another terminal, run this command before and after sending test requests. Stop the port forwarding when you finish.
+
+```bash
+curl -fsS http://127.0.0.1:8888/metrics | grep -E '^otelcol_(receiver_accepted|exporter_sent)_spans'
+```
+
+Compare the increase in `otelcol_receiver_accepted_spans` with the increase in `otelcol_exporter_sent_spans` for the storage exporter, allowing time for batching. If the pipeline also sends spans to the debug exporter, exclude its series from the storage count. Confirm that the trace is searchable in Jaeger.
 
 ## Service Mesh: missing spans
 
