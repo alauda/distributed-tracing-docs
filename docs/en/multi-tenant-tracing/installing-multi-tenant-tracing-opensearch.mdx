@@ -701,8 +701,10 @@ Jaeger v2 is deployed as an `OpenTelemetryCollector` custom resource managed by 
 13. Wait for the Jaeger Pod to be ready:
 
     ```bash {name=install-mt-tracing-opensearch:wait-jaeger-rollout}
-    kubectl rollout status deployment/${JAEGER_INSTANCE_NAME}-collector \
-      -n ${JAEGER_NS} --timeout=180s
+    kubectl wait --for=create deployment/${JAEGER_INSTANCE_NAME}-collector \
+      -n ${JAEGER_NS} --timeout=2m &&
+      kubectl rollout status deployment/${JAEGER_INSTANCE_NAME}-collector \
+        -n ${JAEGER_NS} --timeout=180s
     ```
 
     :::note
@@ -935,8 +937,10 @@ After Jaeger v2 is running, deploy the platform OpenTelemetry Collector. Applica
 3. Wait for the Collector Pod to be ready:
 
     ```bash {name=install-mt-tracing-opensearch:wait-otel-collector-rollout}
-    kubectl rollout status deployment/otel-collector \
-      -n ${JAEGER_NS} --timeout=180s
+    kubectl wait --for=create deployment/otel-collector \
+      -n ${JAEGER_NS} --timeout=2m &&
+      kubectl rollout status deployment/otel-collector \
+        -n ${JAEGER_NS} --timeout=180s
     ```
 
 4. Verify that the Operator created the ClusterRole and ClusterRoleBinding for the Collector:
