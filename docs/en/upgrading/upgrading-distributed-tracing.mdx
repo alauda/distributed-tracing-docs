@@ -117,8 +117,8 @@ For each scheduled maintenance job, read the image reference from the correspond
 Wait for reconciliation. A rollout command can finish before the Operator creates the next revision. Compare CR UIDs with the baseline. Confirm the new Pod images and image IDs, readiness, and absence of repeated restarts or export errors.
 
 ```bash {name=upgrade-tracing:verify}
-kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" otel -o custom-columns=NAME:.metadata.name,UID:.metadata.uid,IMAGE:.spec.image
-kubectl -n "$JAEGER_NS" get pods -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[*].ready,IMAGE:.spec.containers[*].image,ID:.status.containerStatuses[*].imageID
+kubectl -n "$JAEGER_NS" get opentelemetrycollector "$JAEGER_INSTANCE_NAME" otel -o custom-columns='NAME:.metadata.name,UID:.metadata.uid,IMAGE:.spec.image'
+kubectl -n "$JAEGER_NS" get pods -o custom-columns='NAME:.metadata.name,READY:.status.containerStatuses[*].ready,IMAGE:.spec.containers[*].image,ID:.status.containerStatuses[*].imageID'
 ```
 
 1. Sign in through the existing URL. Find the saved trace by ID and service. Send new spans through `otel`, search by service and open a new trace. Check downstream clients and the Monitor tab if you use SPM.
