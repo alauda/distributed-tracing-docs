@@ -17,17 +17,17 @@ Use the original `OPENSEARCH_ENDPOINT`, `OPENSEARCH_USER`, `OPENSEARCH_PASS` and
   auth="${OPENSEARCH_USER:?}:${OPENSEARCH_PASS:?}"
   prefix="${JAEGER_ES_INDEX_PREFIX:?}"
   policy="jaeger-ism-policy"
-  curl -fsS -u "$auth" "$url/_plugins/_ism/policies/$policy" | jq -e '.policy.policy_id'
-  curl -fsS -u "$auth" "$url/_template/$prefix-jaeger-*" |
+  curl -k -fsS -u "$auth" "$url/_plugins/_ism/policies/$policy" | jq -e '.policy.policy_id'
+  curl -k -fsS -u "$auth" "$url/_template/$prefix-jaeger-*" |
     jq -e 'select(length>0) | map_values(.index_patterns)'
-  curl -fsS -u "$auth" "$url/_alias/$prefix-jaeger-*" |
+  curl -k -fsS -u "$auth" "$url/_alias/$prefix-jaeger-*" |
     jq -e --arg prefix "$prefix" '
       [.[].aliases] as $aliases |
       ["span","service","dependencies","sampling"] | all(.[];
         ($prefix+"-jaeger-"+.) as $base |
         any($aliases[]; has($base+"-read")) and
         ([$aliases[] | select(.[$base+"-write"].is_write_index==true)] | length)==1)'
-  curl -fsS -u "$auth" "$url/_plugins/_ism/explain/$prefix-jaeger-span-*" |
+  curl -k -fsS -u "$auth" "$url/_plugins/_ism/explain/$prefix-jaeger-span-*" |
     jq -e --arg p "$policy" 'del(.total_managed_indices) |
       length>0 and all(.[]; .policy_id==$p and .enabled and .retry_info.failed!=true)'
 )

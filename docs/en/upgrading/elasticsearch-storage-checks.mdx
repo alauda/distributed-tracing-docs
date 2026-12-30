@@ -17,17 +17,17 @@ Use the original `ES_ENDPOINT`, `ES_USER`, `ES_PASS` and `JAEGER_ES_INDEX_PREFIX
   auth="${ES_USER:?}:${ES_PASS:?}"
   prefix="${JAEGER_ES_INDEX_PREFIX:?}"
   policy="jaeger-ilm-policy"
-  curl -fsS -u "$auth" "$url/_ilm/policy/$policy" | jq -e --arg p "$policy" 'has($p)'
-  curl -fsS -u "$auth" "$url/_index_template/$prefix-jaeger-*" |
+  curl -k -fsS -u "$auth" "$url/_ilm/policy/$policy" | jq -e --arg p "$policy" 'has($p)'
+  curl -k -fsS -u "$auth" "$url/_index_template/$prefix-jaeger-*" |
     jq -e '.index_templates | select(length>0) | map(.name)'
-  curl -fsS -u "$auth" "$url/_alias/$prefix-jaeger-*" |
+  curl -k -fsS -u "$auth" "$url/_alias/$prefix-jaeger-*" |
     jq -e --arg prefix "$prefix" '
       [.[].aliases] as $aliases |
       ["span","service","dependencies","sampling"] | all(.[];
         ($prefix+"-jaeger-"+.) as $base |
         any($aliases[]; has($base+"-read")) and
         ([$aliases[] | select(.[$base+"-write"].is_write_index==true)] | length)==1)'
-  curl -fsS -u "$auth" "$url/$prefix-jaeger-span-write/_ilm/explain" |
+  curl -k -fsS -u "$auth" "$url/$prefix-jaeger-span-write/_ilm/explain" |
     jq -e --arg p "$policy" '.indices | length>0 and all(.[]; .managed and .policy==$p and .step!="ERROR")'
 )
 ```
