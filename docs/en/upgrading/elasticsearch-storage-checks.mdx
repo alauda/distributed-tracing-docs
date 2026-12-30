@@ -8,9 +8,7 @@ Start with [Prepare for the upgrade](./upgrading-distributed-tracing.mdx#prepare
 
 ## Check ILM, templates and aliases \{#storage-checks}
 
-Use the original `ES_ENDPOINT`, `ES_USER`, `ES_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original Elasticsearch 8.x instance from a trusted client. Substitute the actual policy name if you customized it.
-
-The `-k` option skips TLS certificate verification. Remove it if your client trusts the backend CA.
+Use the original `ES_ENDPOINT`, `ES_USER`, `ES_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original Elasticsearch 8.x instance from a trusted client with the backend CA configured. Substitute the actual policy name if you customized it.
 
 ```bash {name=upgrade-tracing-elasticsearch:storage}
 (
