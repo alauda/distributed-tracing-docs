@@ -8,9 +8,7 @@ Start with [Prepare for the upgrade](./upgrading-distributed-tracing.mdx#prepare
 
 ## Check ISM, templates and aliases \{#storage-checks}
 
-Use the original `OPENSEARCH_ENDPOINT`, `OPENSEARCH_USER`, `OPENSEARCH_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original OpenSearch 3.x instance from a trusted client. Substitute the actual policy name if you customized it.
-
-The `-k` option skips TLS certificate verification. Remove it if your client trusts the backend CA.
+Use the original `OPENSEARCH_ENDPOINT`, `OPENSEARCH_USER`, `OPENSEARCH_PASS` and `JAEGER_ES_INDEX_PREFIX` values. Connect to the original OpenSearch 3.x instance from a trusted client with the backend CA configured. Substitute the actual policy name if you customized it.
 
 ```bash {name=upgrade-tracing-opensearch:storage}
 (
