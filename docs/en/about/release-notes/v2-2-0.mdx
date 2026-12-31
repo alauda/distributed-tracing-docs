@@ -27,7 +27,3 @@ Follow the [upgrade path](../../upgrading/index.mdx#upgrade-path) from a v2.1 in
 - Jaeger removed legacy service, operation and trace search routes such as `/api/services` and `/api/traces?service=...`. Check integrations including Kiali before upgrading. A successful `/api/traces/{id}` lookup alone does not establish compatibility. Use `/api/v3/services` (the list is in `services`), `/api/v3/operations`, `/api/v3/trace-summaries` for search results and `/api/v3/traces` for full traces in OTLP format.
 - Review [configuration changes](../../upgrading/upgrading-distributed-tracing.mdx#prepare), including removed storage options, authentication extension IDs and Prometheus resource labels. Existing v2.1 rollover aliases and policies remain in use. Check [shared OpenSearch templates](../../upgrading/opensearch-storage-checks.mdx#shared-opensearch) for overlapping patterns.
 - Legacy ACP Tracing users must [migrate to v2.1 first](../../migrating/index.mdx#migrating).
-
-## Changes to upstream Jaeger \{#changes-to-upstream-jaeger}
-
-The Alauda build embeds the Alauda distribution of Jaeger UI 2.23.0, uses scratch-based images and updates Go and Collector dependencies. It incorporates upstream compatibility changes for the new dependencies and fixes for concurrent access in memory storage and gRPC logging in remote storage tests.
