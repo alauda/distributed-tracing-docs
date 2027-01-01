@@ -44,6 +44,26 @@ _delete_and_verify() {
     return 0
 }
 
+# Operator 负责回收 Collector finalizer。先确认其他命名空间没有遗留实例，
+# 避免提前删除 RBAC、订阅后 CRD 长时间卡在 Terminating。
+_check_remaining_collectors() {
+    local output remaining
+    output=$(kubectl get opentelemetrycollectors.opentelemetry.io -A -o json) || {
+        log_error "无法查询剩余 Collector，保留 Operator 和 CRDs"
+        return 1
+    }
+    remaining=$(jq -er '
+        if (.items | type) != "array" then error("无效的 Collector 列表") else . end |
+        [.items[].metadata |
+            "\(.namespace)/\(.name) finalizers=\(.finalizers // []) deletionTimestamp=\(.deletionTimestamp // "-")"
+        ] | join("\n")' <<< "$output") || return 1
+    if [ -n "$remaining" ]; then
+        log_error "仍有 Collector，保留 Operator、RBAC 和 CRDs。请先确认并清理所属测试的实例"
+        log_error "$remaining"
+        return 1
+    fi
+}
+
 # 测试函数：分布式调用链卸载
 test_uninstalling_distributed_tracing() {
     log_info "=========================================="
@@ -76,6 +96,10 @@ test_uninstalling_distributed_tracing() {
     # 步骤 4: 删除 Jaeger 命名空间
     log_info "步骤 4: 删除 Jaeger 命名空间"
     _delete_and_verify "删除 Jaeger 命名空间" uninstall-tracing:delete-jaeger-ns || return 1
+
+    if [ "${SKIP_OPERATOR_AND_CRDS:-false}" != true ]; then
+        _check_remaining_collectors || return 1
+    fi
 
     # 步骤 4.1: (可选) 回收 Operator 创建 RBAC 的权限
     # 与 Operator 同进退：--skip-operator-and-crds 时保留，供其他 Collector 继续使用。
